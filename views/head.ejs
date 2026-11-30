@@ -15,6 +15,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="/img/favicon.png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff">
 <link rel="stylesheet" href="/style.css?v=<%= v %>">
 <% if (locals.ld) { %><script type="application/ld+json"><%- ld %></script><% } %>
 </head>
@@ -49,7 +52,7 @@
 <% var isApp = locals.page === 'app' && user; %>
 <% if (announce) { %><div class="ann"><%= announce %></div><% } %>
 <header class="top">
-  <div class="hl"><% if (locals.back) { %><button class="hb" type="button" data-hback data-fallback="<%= back %>" data-strict="<%= locals.strict ? 1 : 0 %>" aria-label="Go back"><svg class="i"><use href="#i-back"/></svg></button><% } %><a class="brand" href="<%= isApp ? '/dashboard' : '/' %>" aria-label="CP Global home"><img class="logo" src="/img/logo.png" alt="CP Global"></a></div>
+  <div class="hl"><% if (locals.back) { %><button class="hb" type="button" data-hback data-fallback="<%= back %>" data-strict="<%= locals.strict ? 1 : 0 %>" aria-label="Go back"><svg class="i"><use href="#i-back"/></svg></button><% } %><a class="brand" href="<%= isApp ? '/dashboard' : '/' %>" aria-label="CP Global home"><img class="logo" src="/img/logo-word.png" alt="CP Global"></a></div>
   <% if (!isApp) { %><nav class="dnav" aria-label="Main"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/features">Features</a><a href="/plans">Plans</a><a href="/discover">Discover</a><a href="/faq">FAQ</a></nav><% } %>
   <nav>
     <% if (user) { %>
