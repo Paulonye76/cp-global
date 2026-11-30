@@ -197,7 +197,7 @@
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
     }, { threshold: 0.12 });
-    document.querySelectorAll('.step,.b,.plan,details,.cta,.big,.eyebrow,.card2,.nt2').forEach(function (el, k) {
+    document.querySelectorAll('.step,.b,.plan,details,.cta,.big,.eyebrow,.card2,.nt2,.bc,.ac,.glass.bigserp').forEach(function (el, k) {
       el.classList.add('rv');
       el.style.transitionDelay = ((k % 3) * 80) + 'ms';
       io.observe(el);
