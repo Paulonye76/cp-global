@@ -4,33 +4,46 @@
   <div class="wrap fxg">
     <div><a class="brand" href="/" aria-label="CP Global home"><img class="logo" src="/img/logo-word.png" alt="CP Global"></a><p>Search your username. Find yourself first.</p></div>
     <div><b>Product</b><a href="/how-it-works">How it works</a><a href="/features">Features</a><a href="/plans">Plans</a><a href="/discover">Discover people</a><a href="/faq">FAQ</a></div>
+    <div><b>Company</b><a href="/about">About us</a><a href="/contact">Contact us</a><a href="/takedown">Correction and takedown</a></div>
+    <div><b>Legal</b><a href="/terms">Terms of Service</a><a href="/privacy">Privacy Policy</a><a href="/refund">Refund Policy</a><a href="/disclaimer">Disclaimer</a></div>
     <div><b>Account</b><a href="/register">Claim your username</a><a href="/login">Log in</a></div>
   </div>
   <div class="wrap fxb">CP Global is an independent service. It is not owned, operated, certified or endorsed by Google. Google and Google Search are trademarks of Google LLC. Search visibility is never guaranteed.</div>
 </footer>
 <% } %>
+<div class="sheet-scrim" data-pk-scrim></div>
+<div class="sheet pk" data-pk>
+  <h3 data-pk-t></h3>
+  <div class="pk-s"><svg class="i"><use href="#i-search"/></svg><input data-pk-q placeholder="Search" autocomplete="off"></div>
+  <div class="pk-l" data-pk-list></div>
+  <div class="pk-o" data-pk-other hidden><input data-pk-oi placeholder="Type your city" maxlength="60"><button type="button" class="btn" data-pk-os>Save</button></div>
+</div>
 <button class="totop" type="button" data-top aria-label="Back to top"><svg class="i"><use href="#i-up"/></svg></button>
 <div class="scrim" data-scrim></div>
 <aside class="drawer" data-drawer aria-hidden="true">
   <div class="dh2"><b>Menu</b><button class="hb" type="button" data-menu-close aria-label="Close menu"><svg class="i"><use href="#i-close"/></svg></button></div>
   <nav>
-    <p class="gh">Product</p>
-    <a href="/how-it-works">How it works</a>
-    <a href="/features">Features</a>
-    <a href="/plans">Plans</a>
-    <a href="/discover">Discover people</a>
-    <a href="/faq">FAQ</a>
-    <p class="gh">Account</p>
     <% if (user) { %>
+      <p class="gh">Account</p>
       <a class="golive <%= liveNow ? 'on' : '' %>" href="/publish"><%= liveNow ? 'Your profile is live' : 'Go live' %></a>
       <a href="/dashboard">Overview</a>
       <a href="/dashboard/profile">My profile</a>
       <a href="/verify">Verification</a>
       <a href="/notifications">Notifications<% if (unread) { %><i class="cnt2"><%= unread %></i><% } %></a>
+      <a href="/referrals">Referrals</a>
       <a href="/dashboard/qr">QR code</a>
+      <a href="/support">Support</a>
+      <a href="/settings">Settings</a>
       <% if (admin) { %><a href="/admin">Admin console</a><% } %>
       <button type="button" data-logout>Log out</button>
     <% } else { %>
+      <p class="gh">Product</p>
+      <a href="/how-it-works">How it works</a>
+      <a href="/features">Features</a>
+      <a href="/plans">Plans</a>
+      <a href="/discover">Discover people</a>
+      <a href="/faq">FAQ</a>
+      <p class="gh">Account</p>
       <a href="/register">Claim your username</a>
       <a href="/login">Log in</a>
     <% } %>

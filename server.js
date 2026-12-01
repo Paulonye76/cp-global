@@ -6,8 +6,11 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const QRCode = require('qrcode');
 const store = require('./store');
+const legal = require('./legal');
 
 const PORT = process.env.PORT || 3000;
 const SECRET = process.env.JWT_SECRET || store.secret();
@@ -15,9 +18,12 @@ const PROD = process.env.NODE_ENV === 'production';
 const BASE = (process.env.BASE_URL || 'http://localhost:' + PORT).replace(/\/$/, '');
 const TRIAL_DAYS = 3;
 const VERSION = process.env.RENDER_GIT_COMMIT || String(Date.now());
+const GEO = JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'geo.json'), 'utf8'));
+const COUNTRIES = new Set(GEO.map(c => c.n));
+const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 const RESERVED = new Set(['admin', 'support', 'login', 'logout', 'register', 'dashboard', 'api', 'photo', 'qr',
-  'sitemap', 'robots', 'about', 'terms', 'privacy', 'pricing', 'help', 'static', 'public', 'cpglobal', 'cp_global', 'discover', 'notifications', 'verify', 'publish', 'welcome', 'features', 'plans', 'faq', 'how', 'auth', 'cpadmin']);
+  'sitemap', 'robots', 'about', 'terms', 'privacy', 'pricing', 'help', 'static', 'public', 'cpglobal', 'cp_global', 'discover', 'notifications', 'verify', 'publish', 'welcome', 'features', 'plans', 'faq', 'how', 'auth', 'cpadmin', 'about', 'contact', 'takedown', 'refund', 'disclaimer', 'support', 'settings', 'referrals']);
 const USERNAME_RE = /^(?!.*\.\.)[a-z0-9_][a-z0-9._]{1,18}[a-z0-9_]$/;
 const CATS = ['Creator', 'Professional', 'Business owner', 'Student', 'Artist', 'Other'];
 const GOALS = ['Be found on Google', 'Share my work', 'Build my brand', 'Network', 'Just exploring'];
@@ -84,6 +90,12 @@ const apiLimit = rateLimit({ windowMs: 60 * 1000, limit: 60 });
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024, files: 1 } });
 
 app.use((req, res, next) => {
+  if (req.query && req.query.ref) res.cookie('ref', String(req.query.ref).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), { httpOnly: true, sameSite: 'lax', secure: PROD, maxAge: 30 * 864e5 });
+  const S = store.settings();
+  const per = S.pricePeriod === 'one time' ? ' one time' : ' / ' + (S.pricePeriod || 'month');
+  res.locals.S = S;
+  res.locals.money = (country) => (country === 'Nigeria' ? '₦' + fmt(S.tier3NGN) : '$' + S.tier3USD) + per;
+  res.locals.moneyBoth = () => '₦' + fmt(S.tier3NGN) + ' in Nigeria, $' + S.tier3USD + ' elsewhere' + per;
   res.locals.user = null;
   res.locals.csrf = '';
   res.locals.unread = 0;
@@ -97,7 +109,8 @@ app.use((req, res, next) => {
     const t = req.cookies.cp;
     if (t) {
       const d = jwt.verify(t, SECRET);
-      req.user = { id: d.id, c: d.c };
+      if (!d.sid || !store.hasSession(d.id, d.sid)) throw new Error('session');
+      req.user = { id: d.id, c: d.c, sid: d.sid };
       res.locals.user = req.user;
       res.locals.csrf = d.c;
       res.locals.unread = store.unread(d.id);
@@ -123,12 +136,27 @@ function checkCsrf(req, res, next) {
   if (!req.body || req.body.csrf !== req.user.c) return res.status(403).render('message', { title: 'Request blocked', text: 'Reload the page and try again.' });
   next();
 }
+function deviceOf(ua) {
+  ua = String(ua || '');
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iOS/i.test(ua) ? 'iPhone' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'Mac' : /Linux/i.test(ua) ? 'Linux' : 'Unknown device';
+  const br = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  return br + ' on ' + os;
+}
 function startSession(res, id) {
-  const token = jwt.sign({ id, c: crypto.randomBytes(16).toString('hex') }, SECRET, { expiresIn: '7d' });
+  const sid = store.createSession(id, deviceOf(res.req && res.req.get('user-agent')));
+  const token = jwt.sign({ id, c: crypto.randomBytes(16).toString('hex'), sid }, SECRET, { expiresIn: '7d' });
   res.cookie('cp', token, { httpOnly: true, sameSite: 'lax', secure: PROD, maxAge: 7 * 864e5 });
 }
 
-app.get('/', (req, res) => res.render('home'));
+app.get('/', (req, res) => {
+  if (req.user) return res.redirect('/dashboard');
+  const examples = store.allProfiles().filter(p => isLive(p) && p.show_example && p.show_name).slice(0, 6).map(p => ({
+    username: p.username, name: p.full_name, category: p.tier >= 2 ? p.category_label : null,
+    place: p.show_country ? [p.city, p.country].filter(Boolean).join(', ') : '',
+    photo: !!(p.photo_verified && p.show_photo && p.has_photo), verified: p.verify_status === 'verified'
+  }));
+  res.render('home', { examples });
+});
 
 app.get('/api/username', apiLimit, async (req, res) => {
   const u = String(req.query.u || '').toLowerCase();
@@ -160,7 +188,7 @@ app.post('/register', authLimit, async (req, res) => {
   if (b.age13 !== 'on' || b.terms !== 'on') return fail('Confirm you are 13 or older and accept the terms.', 0, 'home');
   try {
     const hash = await bcrypt.hash(String(b.password), 12);
-    const id = store.createAccount({ email: v.email, hash, username: v.username, full_name: v.full_name, country: v.country, trialDays: TRIAL_DAYS });
+    const id = store.createAccount({ email: v.email, hash, username: v.username, full_name: v.full_name, country: v.country, trialDays: TRIAL_DAYS, referredBy: refOf(req) });
     startSession(res, id);
     res.redirect('/welcome');
   } catch (e) {
@@ -181,7 +209,7 @@ app.post('/login', authLimit, async (req, res) => {
   res.redirect(u.email === ADMIN_EMAIL ? '/admin' : '/dashboard');
 });
 
-app.post('/logout', requireAuth, checkCsrf, (req, res) => { res.clearCookie('cp'); res.redirect('/'); });
+app.post('/logout', requireAuth, checkCsrf, (req, res) => { store.revokeSession(req.user.id, req.user.sid); res.clearCookie('cp'); res.redirect('/'); });
 
 function myProfile(id) { return store.profileByUserId(id); }
 
@@ -190,7 +218,7 @@ app.get('/dashboard', requireAuth, async (req, res) => {
   if (!p) { res.clearCookie('cp'); return res.redirect('/login'); }
   if (!p.onboarded) return res.redirect('/welcome');
   const daysLeft = p.status === 'trial' ? Math.max(0, Math.ceil((new Date(p.trial_ends_at) - Date.now()) / 864e5)) : null;
-  res.render('dashboard', { p, live: isLive(p), daysLeft, msg: req.query.m || null, error: null });
+  res.render('dashboard', { p, live: isLive(p), daysLeft, msg: req.query.m || null, error: null, status: statusOf(p), gsc: gscOn() });
 });
 
 app.post('/dashboard', requireAuth, checkCsrf, async (req, res) => {
@@ -277,7 +305,7 @@ app.post('/register/google', authLimit, async (req, res) => {
   if (uerr) return fail(uerr);
   try {
     const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
-    const id = store.createAccount({ email: g.email, hash, google: true, username, full_name: (g.name || g.email.split('@')[0]).slice(0, 60), country: '', trialDays: TRIAL_DAYS });
+    const id = store.createAccount({ email: g.email, hash, google: true, username, full_name: (g.name || g.email.split('@')[0]).slice(0, 60), country: '', trialDays: TRIAL_DAYS, referredBy: refOf(req) });
     res.clearCookie('gp');
     startSession(res, id);
     res.redirect('/welcome');
@@ -316,6 +344,185 @@ app.post('/api/share', requireAuth, (req, res) => {
   res.json({ ok: true });
 });
 
+const refOf = (req) => { const r = store.profileByRefCode(String(req.cookies.ref || '').toUpperCase()); return r ? r.user_id : null; };
+const NEEDED = () => store.settings().referralsNeeded || 5;
+const counted = (userId) => store.referralsOf(userId).filter(r => r.referral_counted).length;
+const tier2Open = (p) => tiersOpen() || Math.floor(counted(p.user_id) / NEEDED()) >= 1;
+
+function creditReferral(p) {
+  if (!p.referred_by || p.referral_counted || !isLive(p)) return;
+  store.updateProfile(p.user_id, { referral_counted: true });
+  const n = counted(p.referred_by), need = NEEDED();
+  store.notify(p.referred_by, 'ref' + p.user_id, { title: 'A referral went live', body: '@' + p.username + ' made their profile live. ' + (n % need === 0 ? 'Tier 2 is unlocked!' : (need - (n % need)) + ' more to unlock Tier 2.'), label: 'See referrals', url: '/referrals' });
+}
+
+app.get('/referrals', requireAuth, (req, res) => {
+  const p = myProfile(req.user.id);
+  if (!p) return res.redirect('/login');
+  const code = store.ensureRef(req.user.id);
+  const list = store.referralsOf(req.user.id).map(r => ({ username: r.username, at: r.joined, counted: !!r.referral_counted }));
+  const n = list.filter(x => x.counted).length, need = NEEDED();
+  res.render('referrals', { p, code, link: BASE + '/register?ref=' + code, list, n, need, unlocked: Math.floor(n / need) });
+});
+
+const GSC_SITE = process.env.GSC_SITE_URL || '';
+function gscKey() {
+  try { const t = String(process.env.GSC_SERVICE_ACCOUNT || '').trim(); return JSON.parse(t[0] === '{' ? t : Buffer.from(t, 'base64').toString('utf8')); } catch (e) { return null; }
+}
+const gscOn = () => !!(GSC_SITE && gscKey());
+const b64u = (b) => Buffer.from(b).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');
+async function gscToken() {
+  const k = gscKey(), now = Math.floor(Date.now() / 1000);
+  const head = b64u(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const body = b64u(JSON.stringify({ iss: k.client_email, scope: 'https://www.googleapis.com/auth/webmasters.readonly', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3000 }));
+  const sig = crypto.createSign('RSA-SHA256').update(head + '.' + body).sign(k.private_key);
+  const r = await fetch('https://oauth2.googleapis.com/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: head + '.' + body + '.' + b64u(sig) }) });
+  const j = await r.json();
+  if (!j.access_token) throw new Error('token');
+  return j.access_token;
+}
+async function gscInspect(url) {
+  const t = await gscToken();
+  const r = await fetch('https://searchconsole.googleapis.com/v1/urlInspection/index:inspect', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ inspectionUrl: url, siteUrl: GSC_SITE, languageCode: 'en-US' }) });
+  const j = await r.json();
+  const x = j.inspectionResult && j.inspectionResult.indexStatusResult;
+  if (!x) throw new Error('no result');
+  return { verdict: x.verdict || null, coverage: x.coverageState || null, crawled: x.lastCrawlTime || null };
+}
+
+app.post('/visibility/check', requireAuth, checkCsrf, async (req, res) => {
+  const p = myProfile(req.user.id);
+  const back = (m) => res.redirect('/dashboard?m=' + encodeURIComponent(m));
+  if (!gscOn()) return back('Search Console is not connected yet, so there is no real data to show.');
+  if (!isLive(p)) return back('Go live first. Google can only check public pages.');
+  if (p.vis && Date.now() - Date.parse(p.vis.at) < 6 * 3600e3) return back('You checked recently. Try again in a few hours.');
+  try {
+    const r = await gscInspect(BASE + '/' + p.username);
+    store.updateProfile(req.user.id, { vis: Object.assign({ at: new Date().toISOString() }, r) });
+    back('Check complete.');
+  } catch (e) { console.error('gsc', e.message); back('The check could not run. Try again later.'); }
+});
+
+function statusOf(p) {
+  if (p.suspended) return { label: 'Suspended', tone: 'bad', step: 2, text: 'An administrator hid your page.', cta: ['Contact support', '/contact'] };
+  if (!p.onboarded) return { label: 'Draft', tone: '', step: 0, text: 'Finish setting up your profile.', cta: ['Continue setup', '/welcome'] };
+  if (p.verify_status === 'rejected') return { label: 'Action required', tone: 'warn', step: 1, text: 'Your verification did not pass. Try again with a clear, well-lit photo.', cta: ['Verify again', '/verify'] };
+  if (p.verify_status === 'pending') return { label: 'Under review', tone: 'warn', step: 1, text: 'We are reviewing your verification. We will message you when it is done.', cta: null };
+  if (isLive(p)) return { label: 'Live', tone: 'ok', step: 2, text: 'Your page is public.', cta: ['View my page', '/' + p.username] };
+  if (p.unpublished) return { label: 'Paused', tone: '', step: 2, text: 'You hid your page. It is not on Google right now.', cta: ['Go live again', '/publish'] };
+  if (p.trial_used) return { label: 'Paused', tone: '', step: 2, text: 'Your free trial ended. Choose a plan to go live again.', cta: ['Choose a plan', '/publish/plans'] };
+  return { label: 'Draft', tone: '', step: 0, text: 'Your page is not live yet.', cta: ['Go live', '/publish'] };
+}
+
+const formLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10 });
+const TOPICS = ['Question', 'Technical problem', 'Billing', 'Report an issue', 'Other'];
+const REQ_TYPES = ['Correction', 'Removal', 'Impersonation', 'Privacy', 'Other'];
+const okEmail = (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
+
+Object.keys(legal).forEach(k => app.get('/' + k, (req, res) => res.render('legal', { doc: legal[k] })));
+app.get('/about', (req, res) => res.render('about'));
+app.get('/contact', (req, res) => res.render('contact', { TOPICS, error: null, sent: false, v: {} }));
+app.post('/contact', formLimit, (req, res) => {
+  const b = req.body;
+  const me = req.user ? store.userById(req.user.id) : null;
+  const pr = req.user ? store.profileByUserId(req.user.id) : null;
+  const v = {
+    name: String((me ? (pr && pr.full_name) : b.name) || '').trim().slice(0, 60),
+    email: String((me ? me.email : b.email) || '').trim().slice(0, 120),
+    topic: pick(b.topic, TOPICS) || 'Question',
+    subject: String(b.subject || '').trim().slice(0, 100),
+    message: String(b.message || '').trim().slice(0, 2000)
+  };
+  const fail = (error) => res.status(400).render('contact', { TOPICS, error, sent: false, v });
+  if (!okEmail(v.email)) return fail('Enter a valid email address.');
+  if (!v.message) return fail('Write your message.');
+  const id = store.addTicket({ user_id: req.user ? req.user.id : null, name: v.name, email: v.email, topic: v.topic, subject: v.subject || v.topic, message: v.message });
+  if (req.user) return res.redirect('/support/' + id);
+  res.render('contact', { TOPICS, error: null, sent: true, v: {} });
+});
+
+app.get('/takedown', (req, res) => res.render('takedown', { REQ_TYPES, error: null, sent: false, v: {} }));
+app.post('/takedown', formLimit, (req, res) => {
+  const b = req.body;
+  const v = { name: String(b.name || '').trim().slice(0, 60), email: String(b.email || '').trim().slice(0, 120), type: pick(b.type, REQ_TYPES) || 'Other', target: String(b.target || '').trim().slice(0, 150), details: String(b.details || '').trim().slice(0, 2000) };
+  const fail = (error) => res.status(400).render('takedown', { REQ_TYPES, error, sent: false, v });
+  if (!okEmail(v.email)) return fail('Enter a valid email address.');
+  if (!v.target) return fail('Tell us which page or username this is about.');
+  if (!v.details) return fail('Explain what needs to change.');
+  store.addRequest(v);
+  res.render('takedown', { REQ_TYPES, error: null, sent: true, v: {} });
+});
+
+app.get('/support', requireAuth, (req, res) => res.render('support', { list: store.ticketsFor(req.user.id) }));
+app.get('/support/new', requireAuth, (req, res) => res.redirect('/contact'));
+app.get('/support/:id', requireAuth, (req, res) => {
+  const t = store.ticket(parseInt(req.params.id, 10));
+  if (!t || t.user_id !== req.user.id) return res.status(404).render('message', { title: 'Page not found', text: 'Check the address and try again.' });
+  res.render('ticket', { t, asAdmin: false });
+});
+app.post('/support/:id', requireAuth, checkCsrf, (req, res) => {
+  const t = store.ticket(parseInt(req.params.id, 10));
+  const text = String(req.body.text || '').trim().slice(0, 2000);
+  if (!t || t.user_id !== req.user.id) return res.sendStatus(404);
+  if (text) store.replyTicket(t.id, 'user', text, 'open');
+  res.redirect('/support/' + t.id);
+});
+
+app.get('/settings', requireAuth, (req, res) => res.render('settings'));
+app.get('/settings/security', requireAuth, (req, res) => {
+  const u = store.userById(req.user.id);
+  res.render('security', { sessions: store.sessionsFor(req.user.id), cur: req.user.sid, msg: req.query.m || null, err: req.query.e || null, google: !!(u && u.google) });
+});
+app.post('/settings/password', requireAuth, checkCsrf, async (req, res) => {
+  const u = store.userById(req.user.id);
+  const back = (e) => res.redirect('/settings/security?e=' + encodeURIComponent(e));
+  const np = String(req.body.password || '');
+  if (!(await bcrypt.compare(String(req.body.current || ''), u.password_hash))) return back('Your current password is wrong.');
+  if (np.length < 8) return back('Use at least 8 characters for the new password.');
+  if (np !== String(req.body.confirm || '')) return back('The new passwords do not match.');
+  store.setPassword(u.id, await bcrypt.hash(np, 12));
+  store.revokeOthers(u.id, req.user.sid);
+  res.redirect('/settings/security?m=' + encodeURIComponent('Password changed. Your other devices were logged out.'));
+});
+app.post('/settings/sessions', requireAuth, checkCsrf, (req, res) => {
+  if (req.body.sid === 'others') store.revokeOthers(req.user.id, req.user.sid);
+  else store.revokeSession(req.user.id, String(req.body.sid || ''));
+  res.redirect('/settings/security?m=' + encodeURIComponent('Done.'));
+});
+app.post('/settings/delete', requireAuth, checkCsrf, async (req, res) => {
+  const u = store.userById(req.user.id);
+  const back = (e) => res.redirect('/settings/security?e=' + encodeURIComponent(e));
+  if (u.email === ADMIN_EMAIL) return back('The admin account cannot be deleted here.');
+  if (String(req.body.confirm || '').trim() !== 'DELETE') return back('Type DELETE to confirm.');
+  if (!u.google && !(await bcrypt.compare(String(req.body.password || ''), u.password_hash))) return back('Your password is wrong.');
+  store.deleteUser(u.id);
+  res.clearCookie('cp');
+  res.render('message', { title: 'Account deleted', text: 'Your account and its data have been deleted. We are sorry to see you go.' });
+});
+
+app.get('/admin/tickets', requireAdmin, (req, res) => res.render('admin-tickets', { list: store.allTickets() }));
+app.get('/admin/tickets/:id', requireAdmin, (req, res) => {
+  const t = store.ticket(parseInt(req.params.id, 10));
+  if (!t) return res.redirect('/admin/tickets');
+  res.render('ticket', { t, asAdmin: true });
+});
+app.post('/admin/tickets/:id', requireAdmin, checkCsrf, (req, res) => {
+  const t = store.ticket(parseInt(req.params.id, 10));
+  if (!t) return res.redirect('/admin/tickets');
+  const text = String(req.body.text || '').trim().slice(0, 2000);
+  if (req.body.action === 'close') store.replyTicket(t.id, null, null, 'closed');
+  else if (text) {
+    store.replyTicket(t.id, 'admin', text, 'answered');
+    if (t.user_id) store.notify(t.user_id, 'tk' + t.id, { title: 'Support replied', body: 'Your ticket "' + t.subject + '" has a new reply.', label: 'Open ticket', url: '/support/' + t.id });
+  }
+  res.redirect('/admin/tickets/' + t.id);
+});
+app.get('/admin/requests', requireAdmin, (req, res) => res.render('admin-requests', { list: store.allRequests() }));
+app.post('/admin/requests/:id', requireAdmin, checkCsrf, (req, res) => {
+  store.resolveRequest(parseInt(req.params.id, 10), String(req.body.note || '').trim().slice(0, 300));
+  res.redirect('/admin/requests');
+});
+
 function requireAdmin(req, res, next) {
   if (!req.user) return res.redirect('/login');
   if (!req.admin) return res.status(404).render('message', { title: 'Page not found', text: 'Check the address and try again.' });
@@ -351,8 +558,10 @@ app.post('/dashboard/field', requireAuth, checkCsrf, (req, res) => {
     if (n >= 2 && Date.now() - last < 30 * 864e5) return back('You can change your username again on ' + new Date(last + 30 * 864e5).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) + '.');
     if (store.profileByUsername(u)) return back('That username is taken.');
     store.updateProfile(id, { username: u, username_changes: n >= 2 ? 1 : n + 1, username_changed_at: new Date().toISOString() });
-  } else if (f === 'country') store.updateProfile(id, { country: v.slice(0, 56) || null });
-  else if (f === 'city') store.updateProfile(id, { city: v.slice(0, 60) || null });
+  } else if (f === 'country') {
+    if (!COUNTRIES.has(v)) return back('Choose a country from the list.');
+    store.updateProfile(id, { country: v, city: v === p.country ? p.city : null });
+  } else if (f === 'city') store.updateProfile(id, { city: v.slice(0, 60) || null });
   else if (f === 'category') {
     const c = pick(v, CATS);
     if (!c) return back('Choose a profession.');
@@ -376,7 +585,7 @@ app.post('/dashboard/field', requireAuth, checkCsrf, (req, res) => {
 app.post('/api/toggle', requireAuth, (req, res) => {
   if (req.get('x-csrf') !== req.user.c) return res.sendStatus(403);
   const f = String(req.body.field || '');
-  if (['show_name', 'show_country', 'show_age', 'show_photo'].indexOf(f) < 0) return res.sendStatus(400);
+  if (['show_name', 'show_country', 'show_age', 'show_photo', 'show_example'].indexOf(f) < 0) return res.sendStatus(400);
   store.updateProfile(req.user.id, { [f]: req.body.on === '1' });
   res.json({ ok: true });
 });
@@ -443,6 +652,9 @@ app.get('/admin', requireAdmin, (req, res) => {
     verified: ps.filter(p => p.verify_status === 'verified').length,
     pending: ps.filter(p => p.verify_status === 'pending').length,
     views: sum('views'), shares: sum('shares'),
+    gsc: gscOn(),
+    tickets: store.allTickets().filter(t => t.status !== 'closed').length,
+    requests: store.allRequests().filter(r => r.status === 'open').length,
     funnel: [['Registered', ps.length], ['Finished onboarding', ps.filter(p => p.onboarded).length], ['Published a page', ps.filter(p => p.trial_used || p.status === 'active').length], ['Verified', ps.filter(p => p.verify_status === 'verified').length], ['Live right now', live.length]],
     days,
     sources: tally(ps, p => p.source), cats: tally(ps, p => p.category_label), countries: tally(ps, p => p.country),
@@ -484,7 +696,10 @@ app.post('/admin/settings', requireAdmin, checkCsrf, (req, res) => {
   store.setSettings({
     announcement: String(b.announcement || '').trim().slice(0, 200),
     trialDays: Math.min(30, Math.max(1, parseInt(b.trialDays, 10) || 3)),
-    openTiers: b.openTiers === 'on', signupsOpen: b.signupsOpen === 'on'
+    openTiers: b.openTiers === 'on', signupsOpen: b.signupsOpen === 'on',
+    tier3USD: Math.max(0, parseFloat(b.tier3USD) || 5), tier3NGN: Math.max(0, parseInt(b.tier3NGN, 10) || 5000),
+    referralsNeeded: Math.min(50, Math.max(1, parseInt(b.referralsNeeded, 10) || 5)),
+    pricePeriod: pick(b.pricePeriod, ['month', 'year', 'one time']) || 'month'
   });
   res.redirect('/admin/settings?m=Saved');
 });
@@ -555,7 +770,7 @@ app.post('/welcome', requireAuth, upload.single('photo'), checkCsrf, (req, res) 
     return res.render('message', { title: 'You must be 13 or older', text: 'CP Global is for people 13 and over, so this sign-up has been removed.' });
   }
   const country = String(b.country || '').trim().slice(0, 56);
-  if (!country) return redo('country');
+  if (!country || !COUNTRIES.has(country)) return redo('country');
   const category = pick(b.category, CATS);
   const other = String(b.category_other || '').trim().slice(0, 40);
   if (category === 'Other' && !other) return redo('other');
@@ -582,12 +797,12 @@ function pubProfile(req, res) {
 
 app.get('/publish', requireAuth, (req, res) => {
   const p = pubProfile(req, res);
-  if (p) res.render('publish', { p, live: isLive(p), open: tiersOpen(), plans: false, msg: req.query.m || null });
+  if (p) res.render('publish', { p, live: isLive(p), open: tiersOpen(), unlocked: tier2Open(p), refs: counted(p.user_id), need: NEEDED(), plans: false, msg: req.query.m || null });
 });
 
 app.get('/publish/plans', requireAuth, (req, res) => {
   const p = pubProfile(req, res);
-  if (p) res.render('publish', { p, live: isLive(p), open: tiersOpen(), plans: true, msg: req.query.m || null });
+  if (p) res.render('publish', { p, live: isLive(p), open: tiersOpen(), unlocked: tier2Open(p), refs: counted(p.user_id), need: NEEDED(), plans: true, msg: req.query.m || null });
 });
 
 app.get('/publish/:tier', requireAuth, (req, res) => {
@@ -595,7 +810,7 @@ app.get('/publish/:tier', requireAuth, (req, res) => {
   if (!p) return;
   const tier = parseInt(req.params.tier, 10);
   if ([1, 2, 3].indexOf(tier) < 0) return res.redirect('/publish/plans');
-  res.render('publish-form', { p, tier, open: tiersOpen(), CATS, msg: req.query.m || null, err: req.query.e || null });
+  res.render('publish-form', { p, tier, open: tier === 1 || tiersOpen() || (tier === 2 && tier2Open(p)), need: NEEDED(), refs: counted(p.user_id), CATS, msg: req.query.m || null, err: req.query.e || null });
 });
 
 app.post('/publish/:tier', requireAuth, checkCsrf, (req, res) => {
@@ -611,7 +826,8 @@ app.post('/publish/:tier', requireAuth, checkCsrf, (req, res) => {
   if (category === 'Other' && !other) return goBack('Tell us what you do.', true);
   const f = {
     full_name: String(b.full_name || '').trim().slice(0, 60) || p.full_name,
-    country: String(b.country || '').trim().slice(0, 56) || null,
+    country: COUNTRIES.has(String(b.country || '').trim()) ? String(b.country).trim() : p.country,
+    city: String(b.city || '').trim().slice(0, 60) || null,
     category, category_other: category === 'Other' ? other : '',
     show_name: b.show_name === 'on', show_country: b.show_country === 'on',
     show_photo: b.show_photo === 'on', show_age: b.show_age === 'on',
@@ -626,9 +842,9 @@ app.post('/publish/:tier', requireAuth, checkCsrf, (req, res) => {
     f.show_contact = b.show_contact === 'on';
   }
   if (p.suspended) { store.updateProfile(req.user.id, f); return goBack('An administrator has hidden your page.', true); }
-  if (tier > 1 && !tiersOpen()) {
+  if (tier > 1 && !tiersOpen() && !(tier === 2 && tier2Open(p))) {
     store.updateProfile(req.user.id, f);
-    return goBack('Saved. Paid plans open soon, so this tier cannot go live yet. Choose Tier 1 to go live free now.');
+    return goBack(tier === 2 ? 'Saved. Invite ' + NEEDED() + ' friends who make their profiles live to unlock Tier 2.' : 'Saved. Paid plans open soon, so Tier 3 cannot go live yet. Choose Tier 1 to go live free now.');
   }
   const f2 = Object.assign({}, f, { unpublished: false, tier });
   if (!isLive(p) && !p.trial_used) {
@@ -637,6 +853,7 @@ app.post('/publish/:tier', requireAuth, checkCsrf, (req, res) => {
   }
   if (!isLive(Object.assign({}, p, f2))) { store.updateProfile(req.user.id, f); return goBack('Your free trial has ended. Plans open soon.'); }
   store.updateProfile(req.user.id, f2);
+  creditReferral(Object.assign({}, p, f2));
   store.notify(req.user.id, 'live', { title: 'You are live on Google', body: 'Your page is public. Google can take a few days to show it.', label: 'View my page', url: '/' + p.username });
   res.redirect('/dashboard?m=' + encodeURIComponent('You are live on Google.'));
 });

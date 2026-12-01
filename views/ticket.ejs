@@ -1,0 +1,13 @@
+<%- include('head', { title: 'Ticket | CP Global', noindex: true, page: 'app', back: asAdmin ? '/admin/tickets' : '/support', strict: true }) %>
+<section class="dash">
+  <div class="hello"><h1><%= t.subject %></h1><p><%= t.topic %> | <%= t.status %><% if (asAdmin) { %> | <%= t.name || 'No name' %> | <%= t.email %><%= t.user_id ? ' | member' : ' | guest' %><% } %></p></div>
+  <% t.messages.forEach(function (m) { %>
+  <div class="tkm <%= m.from %>"><b><%= m.from === 'admin' ? 'CP Global support' : 'You' %></b><p><%= m.text %></p><small><%= new Date(m.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %></small></div>
+  <% }) %>
+  <form method="post" action="<%= asAdmin ? '/admin/tickets/' + t.id : '/support/' + t.id %>" class="sws form">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <label>Reply<textarea name="text" maxlength="2000" rows="4"></textarea></label>
+    <div class="qa two"><button class="btn">Send reply</button><% if (asAdmin) { %><button class="btn alt" name="action" value="close">Close ticket</button><% } %></div>
+  </form>
+</section>
+<%- include('foot') %>

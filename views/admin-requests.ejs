@@ -1,0 +1,16 @@
+<%- include('head', { title: 'Requests | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
+<section class="dash adm">
+  <div class="hello"><h1>Correction and takedown</h1><p>Requests from the public form.</p></div>
+  <%- include('admin-nav', { tab: 'r' }) %>
+  <% if (!list.length) { %><div class="card2 empty"><h3>No requests</h3></div><% } %>
+  <% list.forEach(function (r) { %>
+  <div class="card2">
+    <div class="uh"><div><b><%= r.type %>: <%= r.target %></b><small><%= r.name || 'No name' %> | <%= r.email %> | <%= new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) %></small></div><span class="chip <%= r.status === 'open' ? 'warn' : 'ok' %>"><%= r.status %></span></div>
+    <p><%= r.details %></p>
+    <% if (r.status === 'open') { %>
+    <form method="post" action="/admin/requests/<%= r.id %>" class="form"><input type="hidden" name="csrf" value="<%= csrf %>"><input name="note" maxlength="300" placeholder="Note on what you did"><button class="btn small">Mark resolved</button></form>
+    <% } else if (r.note) { %><p class="hint">Note: <%= r.note %></p><% } %>
+  </div>
+  <% }) %>
+</section>
+<%- include('foot') %>

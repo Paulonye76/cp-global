@@ -49,10 +49,10 @@
 <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
 <symbol id="av" viewBox="0 0 80 80"><rect width="80" height="80" fill="var(--a1,#d9f5e1)"/><circle cx="40" cy="31" r="14" fill="var(--a2,#1d1d1f)"/><path d="M10 80c2-19 15-27 30-27s28 8 30 27z" fill="var(--a2,#1d1d1f)"/></symbol>
 </svg>
-<% var isApp = locals.page === 'app' && user; %>
+<% var isApp = !!user && locals.page !== 'home'; var bk = locals.back; if (user && bk === '/') bk = '/settings'; %>
 <% if (announce) { %><div class="ann"><%= announce %></div><% } %>
 <header class="top">
-  <div class="hl"><% if (locals.back) { %><button class="hb" type="button" data-hback data-fallback="<%= back %>" data-strict="<%= locals.strict ? 1 : 0 %>" aria-label="Go back"><svg class="i"><use href="#i-back"/></svg></button><% } %><a class="brand" href="<%= isApp ? '/dashboard' : '/' %>" aria-label="CP Global home"><img class="logo" src="/img/logo-word.png" alt="CP Global"></a></div>
+  <div class="hl"><% if (locals.back) { %><button class="hb" type="button" data-hback data-fallback="<%= bk %>" data-strict="<%= locals.strict ? 1 : 0 %>" aria-label="Go back"><svg class="i"><use href="#i-back"/></svg></button><% } %><a class="brand" href="<%= isApp ? '/dashboard' : '/' %>" aria-label="CP Global home"><img class="logo" src="/img/logo-word.png" alt="CP Global"></a></div>
   <% if (!isApp) { %><nav class="dnav" aria-label="Main"><a href="/">Home</a><a href="/how-it-works">How it works</a><a href="/features">Features</a><a href="/plans">Plans</a><a href="/discover">Discover</a><a href="/faq">FAQ</a></nav><% } %>
   <nav>
     <% if (user) { %>

@@ -1,0 +1,28 @@
+<%- include('head', { title: 'Settings | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
+<% var chev = '<svg class="i"><use href="#i-chev"/></svg>'; %>
+<section class="dash">
+  <div class="hello"><h1>Settings</h1><p>Everything in one place.</p></div>
+  <details class="sg" open><summary>Product</summary><div class="rows">
+    <a class="row one" href="/how-it-works"><b>How it works</b><%- chev %></a>
+    <a class="row one" href="/features"><b>Features</b><%- chev %></a>
+    <a class="row one" href="/plans"><b>Plans</b><%- chev %></a>
+    <a class="row one" href="/discover"><b>Discover people</b><%- chev %></a>
+    <a class="row one" href="/faq"><b>FAQ</b><%- chev %></a>
+  </div></details>
+  <details class="sg"><summary>Account and security</summary><div class="rows">
+    <a class="row one" href="/settings/security"><b>Security</b><%- chev %></a>
+    <a class="row one" href="/notifications"><b>Notifications</b><%- chev %></a>
+    <a class="row one" href="/referrals"><b>Referrals</b><%- chev %></a>
+    <a class="row one" href="/support"><b>Support tickets</b><%- chev %></a>
+  </div></details>
+  <details class="sg"><summary>About CP Global</summary><div class="rows">
+    <a class="row one" href="/about"><b>About us</b><%- chev %></a>
+    <a class="row one" href="/contact"><b>Contact us</b><%- chev %></a>
+    <a class="row one" href="/terms"><b>Terms of Service</b><%- chev %></a>
+    <a class="row one" href="/privacy"><b>Privacy Policy</b><%- chev %></a>
+    <a class="row one" href="/refund"><b>Refund Policy</b><%- chev %></a>
+    <a class="row one" href="/disclaimer"><b>Disclaimer</b><%- chev %></a>
+    <a class="row one" href="/takedown"><b>Correction and takedown</b><%- chev %></a>
+  </div></details>
+</section>
+<%- include('foot') %>

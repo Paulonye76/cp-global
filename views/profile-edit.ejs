@@ -4,12 +4,12 @@
    var rows = [
      ['bio', 'Bio', 'textarea', (p.tier || 1) === 1 ? 20 : 150, p.bio || '', '20 characters on Tier 1, 150 on Tier 2 and 3. No links.'],
      ['links', 'Links', 'textarea', 600, (p.links || []).join('\n'), 'One link per line, up to 3. Shown on Tier 3.'],
-     ['country', 'Country', 'text', 56, p.country || '', ''],
-     ['city', 'City', 'text', 60, p.city || '', ''],
+     ['country', 'Country', 'geo', 0, p.country || '', ''],
+     ['city', 'City', 'geo', 0, p.city || '', ''],
      ['category', 'What you do', 'select', 0, p.category || '', '', p.category_label || ''],
      ['dob', 'Date of birth', 'date', 0, dobv, 'Never shown. Used for your age.']
    ]; %>
-<section class="edit" data-csrf="<%= csrf %>">
+<section class="edit" data-csrf="<%= csrf %>" data-country="<%= p.country || '' %>">
   <h1 class="et">Edit profile</h1>
   <% if (msg) { %><p class="ok"><%= msg %></p><% } %>
   <% if (locals.error && error) { %><p class="err"><%= error %></p><% } %>
@@ -34,16 +34,18 @@
   <p class="sec-l">Basic info</p>
   <div class="rows">
     <% rows.forEach(function (r) { %>
-    <button type="button" class="row" data-edit="<%= r[0] %>" data-label="<%= r[1] %>" data-type="<%= r[2] %>" data-max="<%= r[3] %>" data-value="<%= r[4] %>" data-hint="<%= r[5] %>" data-other="<%= r[0] === 'category' ? (p.category_other || '') : '' %>"<% if (r[2] === 'select') { %> data-options='<%= JSON.stringify(CATS) %>'<% } %>><span><%= r[1] %></span><% var dv = r[6] || r[4]; %><b class="<%= dv ? '' : 'mut' %>"><%= dv ? dv.split('\n')[0].slice(0, 28) : 'Add' %></b><svg class="i"><use href="#i-chev"/></svg></button>
+    <button type="button" class="row" <%= r[2] === 'geo' ? 'data-pickf' : 'data-edit' %>="<%= r[0] %>" data-label="<%= r[1] %>" data-type="<%= r[2] %>" data-max="<%= r[3] %>" data-value="<%= r[4] %>" data-hint="<%= r[5] %>" data-other="<%= r[0] === 'category' ? (p.category_other || '') : '' %>"<% if (r[2] === 'select') { %> data-options='<%= JSON.stringify(CATS) %>'<% } %>><span><%= r[1] %></span><% var dv = r[6] || r[4]; %><b class="<%= dv ? '' : 'mut' %>"><%= dv ? dv.split('\n')[0].slice(0, 28) : 'Add' %></b><svg class="i"><use href="#i-chev"/></svg></button>
     <% }) %>
   </div>
 
   <p class="sec-l">Visibility on Google</p>
   <div class="rows">
-    <% [['show_name', 'Show my name'], ['show_country', 'Show my country'], ['show_age', 'Show my age'], ['show_photo', 'Show my photo']].forEach(function (t) { %>
+    <% [['show_name', 'Show my name'], ['show_country', 'Show my country'], ['show_age', 'Show my age'], ['show_photo', 'Show my photo'], ['show_example', 'Feature my page as an example on the homepage']].forEach(function (t) { %>
     <label class="row sw2"><span><%= t[1] %></span><input type="checkbox" data-toggle="<%= t[0] %>" <%= p[t[0]] ? 'checked' : '' %>><i></i></label>
     <% }) %>
   </div>
+
+  <p class="hint">Homepage examples are shown only when you switch this on.</p>
 
   <p class="sec-l">Verification</p>
   <div class="rows"><a class="row" href="/verify"><span>Face verification</span><b class="<%= vs === 'verified' ? 'okt' : 'mut' %>"><%= vs === 'verified' ? 'Verified' : (vs === 'pending' ? 'Under review' : 'Not verified') %></b><svg class="i"><use href="#i-chev"/></svg></a></div>

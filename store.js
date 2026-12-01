@@ -17,7 +17,10 @@ fs.mkdirSync(PHOTOS, { recursive: true });
 let db = { seq: 0, users: [], profiles: [], notifications: [] };
 if (fs.existsSync(FILE)) db = JSON.parse(fs.readFileSync(FILE, 'utf8'));
 db.notifications = db.notifications || [];
-const DEFAULTS = { announcement: '', trialDays: 3, openTiers: false, signupsOpen: true };
+db.tickets = db.tickets || [];
+db.requests = db.requests || [];
+db.sessions = db.sessions || [];
+const DEFAULTS = { announcement: '', trialDays: 3, openTiers: false, signupsOpen: true, tier3USD: 5, tier3NGN: 5000, referralsNeeded: 5, pricePeriod: 'month' };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 const VDIR = path.join(DIR, 'verify');
 fs.mkdirSync(VDIR, { recursive: true });
@@ -45,7 +48,7 @@ async function load() {
   await pool.query('create table if not exists kv (k text primary key, v text not null)');
   await pool.query('create table if not exists files (name text primary key, data bytea not null)');
   const r = await pool.query("select v from kv where k='db'");
-  if (r.rowCount) { db = JSON.parse(r.rows[0].v); db.notifications = db.notifications || []; db.settings = Object.assign({}, DEFAULTS, db.settings || {}); }
+  if (r.rowCount) { db = JSON.parse(r.rows[0].v); db.notifications = db.notifications || []; db.tickets = db.tickets || []; db.requests = db.requests || []; db.sessions = db.sessions || []; db.settings = Object.assign({}, DEFAULTS, db.settings || {}); }
   (await pool.query('select name, data from files')).rows.forEach(x => files.set(x.name, x.data));
 }
 
@@ -85,6 +88,13 @@ function view(p) {
   return Object.assign({}, p, { dob: u ? u.dob : null, joined: u ? u.created_at : null, category_label: p.category === 'Other' && p.category_other ? p.category_other : p.category, has_photo: !!p.photo_type });
 }
 
+function newRef() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c;
+  do { c = Array.from({ length: 6 }, () => A[crypto.randomInt(A.length)]).join(''); } while (db.profiles.some(p => p.ref_code === c));
+  return c;
+}
+
 function createAccount(a) {
   if (db.users.some(u => u.email === a.email) || db.profiles.some(p => p.username === a.username)) {
     const e = new Error('duplicate');
@@ -97,6 +107,7 @@ function createAccount(a) {
     user_id: id, username: a.username, full_name: a.full_name, country: a.country || null,
     show_name: true, show_country: true, show_age: false, show_photo: true,
     photo_type: null, photo_verified: false, tier: 1, status: 'draft', onboarded: false, trial_used: false, city: null, category: null, category_other: '', unpublished: false, goal: null, source: null,
+    ref_code: newRef(), referred_by: a.referredBy || null, referral_counted: false, show_example: false,
     views: 0, shares: 0, verify_status: 'none', verified_at: null, verify_note: '', achievements: '', bio: '', bio_long: '', links: [], public_email: null, contact_address: null, show_contact: false,
     trial_ends_at: null, paid_until: null
   });
@@ -113,6 +124,41 @@ function notify(userId, key, n) {
 
 module.exports = {
   notify,
+  profileByRefCode: c => view(db.profiles.find(p => p.ref_code === c)),
+  referralsOf: id => db.profiles.filter(p => p.referred_by === id).map(view),
+  ensureRef(id) { const p = db.profiles.find(x => x.user_id === id); if (p && !p.ref_code) { p.ref_code = newRef(); save(); } return p ? p.ref_code : null; },
+  createSession(userId, device) {
+    const id = crypto.randomBytes(12).toString('hex');
+    db.sessions = db.sessions.filter(s => s.user_id !== userId || Date.now() - Date.parse(s.at) < 7 * 864e5);
+    db.sessions.push({ id, user_id: userId, device, at: new Date().toISOString() });
+    save();
+    return id;
+  },
+  hasSession: (userId, sid) => db.sessions.some(s => s.user_id === userId && s.id === sid),
+  sessionsFor: userId => db.sessions.filter(s => s.user_id === userId).map(s => Object.assign({}, s)).sort((a, b) => b.at.localeCompare(a.at)),
+  revokeSession(userId, sid) { db.sessions = db.sessions.filter(s => !(s.user_id === userId && s.id === sid)); save(); },
+  revokeOthers(userId, sid) { db.sessions = db.sessions.filter(s => s.user_id !== userId || s.id === sid); save(); },
+  setPassword(userId, hash) { db.users.find(u => u.id === userId).password_hash = hash; save(); },
+  addTicket(t) {
+    const id = ++db.seq, now = new Date().toISOString();
+    db.tickets.push({ id, user_id: t.user_id, name: t.name, email: t.email, topic: t.topic, subject: t.subject, status: 'open', created_at: now, updated_at: now, messages: [{ from: 'user', text: t.message, at: now }] });
+    save();
+    return id;
+  },
+  ticketsFor: userId => db.tickets.filter(t => t.user_id === userId).sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+  ticket: id => db.tickets.find(t => t.id === id) || null,
+  allTickets: () => db.tickets.slice().sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+  replyTicket(id, from, text, status) {
+    const t = db.tickets.find(x => x.id === id);
+    if (!t) return;
+    if (from && text) t.messages.push({ from, text, at: new Date().toISOString() });
+    t.status = status;
+    t.updated_at = new Date().toISOString();
+    save();
+  },
+  addRequest(r) { db.requests.push(Object.assign({ id: ++db.seq, status: 'open', at: new Date().toISOString(), note: '' }, r)); save(); },
+  allRequests: () => db.requests.slice().sort((a, b) => b.at.localeCompare(a.at)),
+  resolveRequest(id, note) { const r = db.requests.find(x => x.id === id); if (r) { r.status = 'resolved'; r.note = note; save(); } },
   settings: () => db.settings,
   setSettings(o) { Object.assign(db.settings, o); save(); },
   allUsers: () => db.users.map(u => Object.assign({}, view(db.profiles.find(p => p.user_id === u.id)), { email: u.email, created_at: u.created_at })),
@@ -120,6 +166,8 @@ module.exports = {
     db.users = db.users.filter(u => u.id !== id);
     db.profiles = db.profiles.filter(p => p.user_id !== id);
     db.notifications = db.notifications.filter(n => n.user_id !== id);
+    db.sessions = db.sessions.filter(s => s.user_id !== id);
+    db.tickets = db.tickets.filter(t => t.user_id !== id);
     delFile('photos/' + id);
     [1, 2].forEach(n => delFile('verify/' + id + '-' + n + '.jpg'));
     save();

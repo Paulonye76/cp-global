@@ -1,0 +1,13 @@
+<%- include('head', { title: 'Support | CP Global', noindex: true, page: 'app', back: '/settings', strict: true }) %>
+<section class="dash">
+  <div class="hello"><h1>Support</h1><p>Your tickets and replies.</p></div>
+  <a class="btn big" href="/contact">New ticket</a>
+  <% if (!list.length) { %><div class="card2 empty" style="margin-top:16px"><h3>No tickets yet</h3><p class="hint">Open a ticket and we will reply here.</p></div><% } %>
+  <% list.forEach(function (t) { %>
+  <a class="card2 tkl" href="/support/<%= t.id %>">
+    <div><b><%= t.subject %></b><small><%= t.topic %> | <%= new Date(t.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) %></small></div>
+    <span class="chip <%= t.status === 'answered' ? 'ok' : (t.status === 'closed' ? '' : 'warn') %>"><%= t.status === 'answered' ? 'Replied' : (t.status === 'closed' ? 'Closed' : 'Open') %></span>
+  </a>
+  <% }) %>
+</section>
+<%- include('foot') %>

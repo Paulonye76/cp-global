@@ -22,6 +22,22 @@
     </div>
   </div>
 
+  <div class="card2 trk">
+    <div class="trk-h"><h3>Status</h3><span class="chip <%= status.tone %>"><%= status.label %></span></div>
+    <ol class="stepper"><% ['Draft', 'Under review', 'Live'].forEach(function (n, k) { %><li class="<%= k < status.step ? 'done' : (k === status.step ? 'now ' + status.tone : '') %>"><i><%= k + 1 %></i><span><%= n %></span></li><% }) %></ol>
+    <p class="hint"><%= status.text %></p>
+    <% if (status.cta) { %><a class="btn small" href="<%= status.cta[1] %>"><%= status.cta[0] %></a><% } %>
+  </div>
+
+  <div class="card2">
+    <h3>Search visibility</h3>
+    <% if (!gsc) { %><p class="hint">Real search checks are not connected yet, so there is nothing to show. We never show made-up results.</p>
+    <% } else if (!p.vis) { %><p class="hint">Not checked yet.</p>
+    <% } else { %><p class="vis"><b><%= p.vis.coverage || p.vis.verdict || 'No status' %></b></p>
+      <p class="hint">From Google Search Console, checked <%= new Date(p.vis.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %><%= p.vis.crawled ? '. Last crawled ' + new Date(p.vis.crawled).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' %>.</p><% } %>
+    <% if (gsc && live) { %><form method="post" action="/visibility/check"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn alt small">Check now</button></form><% } %>
+  </div>
+
   <div class="card2 vcard <%= vs %>">
     <svg class="vb big3"><use href="#i-seal"/></svg>
     <div>

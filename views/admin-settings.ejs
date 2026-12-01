@@ -10,6 +10,11 @@
     <div class="card2 form"><div class="sh"><svg class="i"><use href="#i-shield"/></svg><div><h3>Plans and trial</h3><p>How new pages go live.</p></div></div>
       <label>Free trial length (days)<input type="number" name="trialDays" min="1" max="30" value="<%= s.trialDays %>"></label>
       <label class="check"><input type="checkbox" name="openTiers" <%= s.openTiers ? 'checked' : '' %>> Let every tier go live free (preview)</label></div>
+    <div class="card2 form"><div class="sh"><svg class="i"><use href="#i-card"/></svg><div><h3>Prices and referrals</h3><p>Tier 3 price and the Tier 2 unlock rule.</p></div></div>
+      <label>Tier 3 price in US dollars<input type="number" step="0.01" min="0" name="tier3USD" value="<%= s.tier3USD %>"></label>
+      <label>Tier 3 price in naira (Nigeria)<input type="number" min="0" name="tier3NGN" value="<%= s.tier3NGN %>"></label>
+      <label>Billing period<select name="pricePeriod"><% ['month', 'year', 'one time'].forEach(function (x) { %><option <%= s.pricePeriod === x ? 'selected' : '' %>><%= x %></option><% }) %></select></label>
+      <label>Referrals needed to unlock Tier 2<input type="number" min="1" max="50" name="referralsNeeded" value="<%= s.referralsNeeded %>"></label></div>
     <div class="card2 form"><div class="sh"><svg class="i"><use href="#i-user"/></svg><div><h3>Sign-ups</h3><p>Turn new registrations on or off.</p></div></div>
       <label class="check"><input type="checkbox" name="signupsOpen" <%= s.signupsOpen ? 'checked' : '' %>> Sign-ups are open</label></div>
     <button class="btn big">Save settings</button>

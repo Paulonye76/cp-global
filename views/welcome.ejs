@@ -42,7 +42,11 @@
         <div class="ans"><label><input type="radio" name="show_age" value="on"><span>Yes, show it</span></label><label><input type="radio" name="show_age" value="off"><span>No, keep it private</span></label></div></div>
 
       <div class="qs" data-v="country"><div class="me"><img src="/img/mark.png" alt=""></div><h2 class="q">Where are you based?</h2>
-        <div class="ans"><input class="pin" name="country" maxlength="56" required placeholder="Country (required)" value="<%= p.country || '' %>"><input class="pin" name="city" maxlength="60" placeholder="City"><button type="button" class="pill go" data-next>Continue</button></div></div>
+        <div class="ans"><div class="geo" data-geo>
+          <input type="hidden" name="country" data-cv value="<%= p.country || '' %>"><input type="hidden" name="city" data-yv value="<%= p.city || '' %>">
+          <button type="button" class="geo-b" data-pick="country"><span data-cl class="<%= p.country ? '' : 'ph' %>"><%= p.country || 'Select your country' %></span><svg class="i"><use href="#i-chev"/></svg></button>
+          <button type="button" class="geo-b" data-pick="city" <%= p.country ? '' : 'disabled' %>><span data-yl class="<%= p.city ? '' : 'ph' %>"><%= p.city || 'Select your city' %></span><svg class="i"><use href="#i-chev"/></svg></button>
+        </div><button type="button" class="pill go" data-next>Continue</button></div></div>
 
       <div class="qs"><div class="me"><img src="/img/mark.png" alt=""></div><h2 class="q">Add a clear photo of your face.</h2>
         <div class="ans"><label class="pill go">Choose a photo<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" hidden data-photo></label><button type="button" class="pill" data-next>Skip for now</button></div></div>

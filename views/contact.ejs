@@ -1,0 +1,23 @@
+<%- include('head', { title: 'Contact | CP Global', desc: 'Contact CP Global or open a support ticket.', page: 'info', back: '/' }) %>
+<section class="sec fpage"><div class="wrap narrow">
+  <span class="eyebrow">Contact</span>
+  <h1 class="big">How can we help?</h1>
+  <% if (sent) { %>
+    <div class="card2 vdone"><h3>Message sent</h3><p class="hint">Thank you. We read every message.</p><a class="btn" href="/">Back to the homepage</a></div>
+  <% } else { %>
+    <p class="lead2"><%= user ? 'Your message opens a support ticket you can follow from your dashboard.' : 'Send us a message and our team will read it.' %></p>
+    <% if (error) { %><p class="err"><%= error %></p><% } %>
+    <form method="post" action="/contact" class="sws form">
+      <% if (!user) { %>
+        <label>Your name<input name="name" maxlength="60" value="<%= v.name || '' %>"></label>
+        <label>Email<input type="email" name="email" required maxlength="120" value="<%= v.email || '' %>"></label>
+      <% } %>
+      <label>Topic<select name="topic"><% TOPICS.forEach(function (t) { %><option <%= v.topic === t ? 'selected' : '' %>><%= t %></option><% }) %></select></label>
+      <label>Subject<input name="subject" maxlength="100" value="<%= v.subject || '' %>"></label>
+      <label>Message<textarea name="message" maxlength="2000" rows="6" required><%= v.message || '' %></textarea></label>
+      <button class="btn big">Send message</button>
+    </form>
+    <p class="hint">To correct or remove a page, use the <a href="/takedown">correction and takedown form</a>.</p>
+  <% } %>
+</div></section>
+<%- include('foot') %>

@@ -1,7 +1,7 @@
 <%- include('head', { title: 'Tier ' + tier + ' | CP Global', noindex: true, page: 'app', back: '/publish/plans', strict: true }) %>
-<% var T = ['', 'Identity', 'Short intro', 'Full profile'][tier]; var cap = tier === 1 ? 20 : 150; var blocked = tier > 1 && !open; %>
+<% var T = ['', 'Identity', 'Short intro', 'Full profile'][tier]; var cap = tier === 1 ? 20 : 150; var blocked = tier > 1 && !open; var price = tier === 3 ? money(p.country) : ''; %>
 <section class="dash">
-  <div class="hello"><h1>Tier <%= tier %> <span class="g"><%= T %></span></h1><p>Check your details, then <%= blocked ? 'save them' : 'publish' %>.</p></div>
+  <div class="hello"><h1>Tier <%= tier %> <span class="g"><%= T %></span></h1><p>Check your details, then <%= blocked ? 'save them' : 'publish' %>.<% if (tier === 3) { %> Price: <b><%= price %></b>.<% } %><% if (tier === 2 && blocked) { %> Unlock it by inviting friends: <a href="/referrals"><%= refs % need %> of <%= need %></a>.<% } %></p></div>
   <% if (msg) { %><p class="ok"><%= msg %></p><% } %>
   <% if (err) { %><p class="err"><%= err %></p><% } %>
   <form method="post" action="/publish/<%= tier %>" class="sws">
@@ -9,7 +9,12 @@
     <div class="card2 form"><div class="sh"><svg class="i"><use href="#i-user"/></svg><div><h3>Your details</h3><p>Who you are on Google.</p></div></div>
       <label>Full name<input name="full_name" maxlength="60" required value="<%= p.full_name %>"></label>
       <label class="check"><input type="checkbox" name="show_name" <%= p.show_name ? 'checked' : '' %>> Show my name on Google</label>
-      <label>Country<input name="country" maxlength="56" required value="<%= p.country || '' %>"></label>
+      <div class="lbl">Country and city</div>
+      <div class="geo" data-geo>
+        <input type="hidden" name="country" data-cv value="<%= p.country || '' %>"><input type="hidden" name="city" data-yv value="<%= p.city || '' %>">
+        <button type="button" class="geo-b" data-pick="country"><span data-cl class="<%= p.country ? '' : 'ph' %>"><%= p.country || 'Select your country' %></span><svg class="i"><use href="#i-chev"/></svg></button>
+        <button type="button" class="geo-b" data-pick="city" <%= p.country ? '' : 'disabled' %>><span data-yl class="<%= p.city ? '' : 'ph' %>"><%= p.city || 'Select your city' %></span><svg class="i"><use href="#i-chev"/></svg></button>
+      </div>
       <label class="check"><input type="checkbox" name="show_country" <%= p.show_country ? 'checked' : '' %>> Show my country on Google</label>
       <label>What you do<select name="category" data-cat><% CATS.forEach(function (c) { %><option <%= p.category === c ? 'selected' : '' %>><%= c %></option><% }) %></select></label>
       <label data-other hidden>Tell us what you do<input name="category_other" maxlength="40" value="<%= p.category_other || '' %>"></label>
@@ -32,7 +37,7 @@
     </div>
     <% } %>
 
-    <% if (blocked) { %><p class="hint">Paid plans open soon. You can save these details now. Tier 1 can go live free today.</p><% } %>
+    <% if (blocked) { %><p class="hint"><%= tier === 2 ? 'Tier 2 is not unlocked yet. You can save these details now.' : 'Paid plans open soon. You can save these details now.' %> Tier 1 can go live free today.</p><% } %>
     <div class="pbar2"><div><small>Plan</small><b>Tier <%= tier %></b></div><button class="btn"><%= blocked ? 'Save details' : 'Publish my profile' %></button></div>
   </form>
 </section>

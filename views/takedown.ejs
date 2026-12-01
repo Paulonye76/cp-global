@@ -1,0 +1,20 @@
+<%- include('head', { title: 'Correction and takedown | CP Global', desc: 'Ask CP Global to correct or remove a page.', page: 'info', back: '/' }) %>
+<section class="sec fpage"><div class="wrap narrow">
+  <span class="eyebrow">Correction and takedown</span>
+  <h1 class="big">Something wrong on CP Global?</h1>
+  <% if (sent) { %>
+    <div class="card2 vdone"><h3>Request received</h3><p class="hint">We review every request. Thank you for telling us.</p><a class="btn" href="/">Back to the homepage</a></div>
+  <% } else { %>
+    <p class="lead2">If a page has inaccurate information, was posted without permission, or pretends to be you, tell us. We review each request and correct or remove pages that break our <a href="/terms">terms</a>.</p>
+    <% if (error) { %><p class="err"><%= error %></p><% } %>
+    <form method="post" action="/takedown" class="sws form">
+      <label>Your name<input name="name" maxlength="60" value="<%= v.name || '' %>"></label>
+      <label>Your email<input type="email" name="email" required maxlength="120" value="<%= v.email || '' %>"></label>
+      <label>What do you need?<select name="type"><% REQ_TYPES.forEach(function (t) { %><option <%= v.type === t ? 'selected' : '' %>><%= t %></option><% }) %></select></label>
+      <label>Page or username<input name="target" required maxlength="150" placeholder="@username or page link" value="<%= v.target || '' %>"></label>
+      <label>Details<textarea name="details" maxlength="2000" rows="6" required placeholder="What is wrong, and what should change?"><%= v.details || '' %></textarea></label>
+      <button class="btn big">Send request</button>
+    </form>
+  <% } %>
+</div></section>
+<%- include('foot') %>

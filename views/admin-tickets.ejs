@@ -1,0 +1,13 @@
+<%- include('head', { title: 'Tickets | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
+<section class="dash adm">
+  <div class="hello"><h1>Support tickets</h1><p>Messages from members and visitors.</p></div>
+  <%- include('admin-nav', { tab: 't' }) %>
+  <% if (!list.length) { %><div class="card2 empty"><h3>No tickets</h3></div><% } %>
+  <% list.forEach(function (t) { %>
+  <a class="card2 tkl" href="/admin/tickets/<%= t.id %>">
+    <div><b><%= t.subject %></b><small><%= t.name || t.email %> | <%= t.user_id ? 'member' : 'guest' %> | <%= new Date(t.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) %></small></div>
+    <span class="chip <%= t.status === 'answered' ? 'ok' : (t.status === 'closed' ? '' : 'warn') %>"><%= t.status %></span>
+  </a>
+  <% }) %>
+</section>
+<%- include('foot') %>

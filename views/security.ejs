@@ -1,0 +1,27 @@
+<%- include('head', { title: 'Security | CP Global', noindex: true, page: 'app', back: '/settings', strict: true }) %>
+<section class="dash">
+  <div class="hello"><h1>Security</h1><p>Your password, devices and account.</p></div>
+  <% if (msg) { %><p class="ok"><%= msg %></p><% } %>
+  <% if (err) { %><p class="err"><%= err %></p><% } %>
+  <div class="card2 form sws"><div class="sh"><svg class="i"><use href="#i-shield"/></svg><div><h3>Change password</h3><p>Use at least 8 characters.</p></div></div>
+    <form method="post" action="/settings/password" class="form"><input type="hidden" name="csrf" value="<%= csrf %>">
+      <label>Current password<input type="password" name="current" autocomplete="current-password" required></label>
+      <label>New password<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Confirm new password<input type="password" name="confirm" autocomplete="new-password" required></label>
+      <button class="btn">Change password</button>
+    </form></div>
+  <div class="card2"><div class="sh"><svg class="i"><use href="#i-user"/></svg><div><h3>Where you are logged in</h3><p>Log out any device you do not recognise.</p></div></div>
+    <% sessions.forEach(function (s) { %>
+    <div class="sess"><div><b><%= s.device %></b><small><%= new Date(s.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %><%= s.id === cur ? ' | this device' : '' %></small></div>
+      <% if (s.id !== cur) { %><form method="post" action="/settings/sessions"><input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="sid" value="<%= s.id %>"><button class="uact-b">Log out</button></form><% } %></div>
+    <% }) %>
+    <% if (sessions.length > 1) { %><form method="post" action="/settings/sessions"><input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="sid" value="others"><button class="btn ghost dk big">Log out all other devices</button></form><% } %>
+  </div>
+  <div class="card2 form sws dz"><div class="sh"><svg class="i"><use href="#i-close"/></svg><div><h3>Delete my account</h3><p>This removes your profile, photos and data for good.</p></div></div>
+    <form method="post" action="/settings/delete" class="form"><input type="hidden" name="csrf" value="<%= csrf %>">
+      <% if (!google) { %><label>Password<input type="password" name="password" autocomplete="current-password"></label><% } %>
+      <label>Type DELETE to confirm<input name="confirm" autocomplete="off"></label>
+      <button class="btn dng2">Delete my account</button>
+    </form></div>
+</section>
+<%- include('foot') %>

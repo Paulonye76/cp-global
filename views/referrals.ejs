@@ -1,0 +1,25 @@
+<%- include('head', { title: 'Referrals | CP Global', noindex: true, page: 'app', back: '/settings', strict: true }) %>
+<% var prog = n % need; var pct = (unlocked && prog === 0) ? 100 : Math.round(prog / need * 100); %>
+<section class="dash">
+  <div class="hello"><h1>Referrals</h1><p>Invite friends. Unlock Tier 2.</p></div>
+  <div class="hero2 <%= unlocked ? 'live' : '' %>">
+    <div class="ringp" style="--p:<%= pct %>"><b><%= prog %>/<%= need %></b><span>next unlock</span></div>
+    <div class="h2c"><h2><%= unlocked ? 'Tier 2 unlocked' : 'Invite ' + (need - prog) + ' more' %></h2>
+      <p>Every <%= need %> friends who register and make their profile live unlock Tier 2.</p>
+      <% if (unlocked) { %><a class="btn" href="/publish/2">Use Tier 2</a><% } %></div>
+  </div>
+  <div class="card2"><h3>Your invite link</h3>
+    <div class="linkbox"><input readonly value="<%= link %>" aria-label="Invite link"><button type="button" class="btn small" data-copy="<%= link %>">Copy</button></div>
+    <button type="button" class="btn alt" data-nshare data-url="<%= link %>" data-title="Join me on CP Global">Share link</button>
+    <p class="hint">Your code: <b><%= code %></b></p></div>
+  <div class="stats">
+    <div class="stat"><b><%= list.length %></b><span>Registered</span></div>
+    <div class="stat"><b><%= n %></b><span>Live and counted</span></div>
+    <div class="stat"><b><%= unlocked %></b><span>Unlocks earned</span></div>
+  </div>
+  <div class="card2"><h3>Referral tracker</h3>
+    <% if (!list.length) { %><p class="hint">No one has joined with your link yet.</p><% } %>
+    <% list.forEach(function (r) { %><div class="sess"><div><b>@<%= r.username %></b><small>Joined <%= new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %></small></div><span class="chip <%= r.counted ? 'ok' : 'warn' %>"><%= r.counted ? 'Live and counted' : 'Registered' %></span></div><% }) %>
+  </div>
+</section>
+<%- include('foot') %>

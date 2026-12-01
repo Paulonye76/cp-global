@@ -1,0 +1,12 @@
+<%- include('head', { title: doc.title + ' | CP Global', desc: doc.title + ' for CP Global.', page: 'info', back: '/' }) %>
+<section class="legalp wrap narrow">
+  <h1><%= doc.title %></h1>
+  <p class="hint">Last updated <%= doc.updated %></p>
+  <% if (doc.draft) { %><p class="note">Draft. This policy will be confirmed before paid plans open.</p><% } %>
+  <% doc.sections.forEach(function (s, i) { %>
+    <h2><%= i + 1 %>. <%= s[0] %></h2>
+    <% s[1].forEach(function (p) { %><p><%= p %></p><% }) %>
+  <% }) %>
+  <p class="lnote">Questions? <a href="/contact">Contact us</a>, or <a href="/takedown">ask for a correction or takedown</a>.</p>
+</section>
+<%- include('foot') %>

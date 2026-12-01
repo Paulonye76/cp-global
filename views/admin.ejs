@@ -12,6 +12,8 @@
     <a class="kpi" href="/admin/verify"><b><%= s.pending %></b><span>To review</span></a>
     <div class="kpi"><b><%= s.views %></b><span>Page views</span></div>
     <div class="kpi"><b><%= s.shares %></b><span>Shares</span></div>
+    <a class="kpi" href="/admin/tickets"><b><%= s.tickets %></b><span>Open tickets</span></a>
+    <a class="kpi" href="/admin/requests"><b><%= s.requests %></b><span>Takedown requests</span></a>
   </div>
   <div class="card2"><h3>Sign-ups, last 7 days</h3>
     <div class="bars"><% s.days.forEach(function (d) { %><div class="bar1"><b><%= d.n %></b><i style="height:<%= Math.round(d.n / mx * 100) %>%"></i><small><%= d.l %></small></div><% }) %></div></div>

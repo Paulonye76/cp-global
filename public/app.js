@@ -315,3 +315,97 @@
   cs.addEventListener('change', up);
   up();
 })();
+
+(function () {
+  var pk = document.querySelector('[data-pk]');
+  if (!pk) return;
+  var sc = document.querySelector('[data-pk-scrim]'), tt = pk.querySelector('[data-pk-t]');
+  var q = pk.querySelector('[data-pk-q]'), list = pk.querySelector('[data-pk-list]');
+  var other = pk.querySelector('[data-pk-other]'), oi = pk.querySelector('[data-pk-oi]');
+  var geo = null, cb = null, items = [], withOther = false;
+  var norm = function (s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+  var load = function () { return geo ? Promise.resolve(geo) : fetch('/geo.json').then(function (r) { return r.json(); }).then(function (d) { geo = d; return d; }); };
+  function close() { pk.classList.remove('open'); sc.classList.remove('open'); }
+  function render() {
+    var f = norm(q.value.trim()), n = 0;
+    list.innerHTML = '';
+    items.forEach(function (it) {
+      if (f && norm(it).indexOf(f) < 0) return;
+      n++;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'pk-i'; b.textContent = it;
+      b.addEventListener('click', function () { close(); cb(it); });
+      list.appendChild(b);
+    });
+    if (withOther) {
+      var o = document.createElement('button');
+      o.type = 'button'; o.className = 'pk-i pk-x'; o.textContent = 'My city is not listed';
+      o.addEventListener('click', function () { list.hidden = true; other.hidden = false; oi.value = q.value; oi.focus(); });
+      list.appendChild(o);
+    } else if (!n) list.innerHTML = '<p class="hint">No match.</p>';
+  }
+  function open(title, arr, fn, allowOther) {
+    items = arr; cb = fn; withOther = !!allowOther;
+    tt.textContent = title; q.value = ''; list.hidden = false; other.hidden = true;
+    render();
+    pk.classList.add('open'); sc.classList.add('open');
+  }
+  q.addEventListener('input', render);
+  sc.addEventListener('click', close);
+  pk.querySelector('[data-pk-os]').addEventListener('click', function () {
+    var v = oi.value.trim();
+    if (v) { close(); cb(v); }
+  });
+  function setCountry(w, name) {
+    w.querySelector('[data-cv]').value = name;
+    var cl = w.querySelector('[data-cl]'); cl.textContent = name; cl.classList.remove('ph');
+    w.querySelector('[data-yv]').value = '';
+    var yl = w.querySelector('[data-yl]'); yl.textContent = 'Select your city'; yl.classList.add('ph');
+    w.querySelector('[data-pick=city]').disabled = false;
+    var s = w.closest('.qs'), fe = s && s.querySelector('.ferr');
+    if (fe) fe.remove();
+  }
+  function setCity(w, name) {
+    w.querySelector('[data-yv]').value = name;
+    var yl = w.querySelector('[data-yl]'); yl.textContent = name; yl.classList.remove('ph');
+  }
+  function submitField(field, value) {
+    var edit = document.querySelector('.edit');
+    var f = document.createElement('form');
+    f.method = 'post'; f.action = '/dashboard/field';
+    [['csrf', edit.dataset.csrf], ['field', field], ['value', value]].forEach(function (p) {
+      var i = document.createElement('input'); i.type = 'hidden'; i.name = p[0]; i.value = p[1]; f.appendChild(i);
+    });
+    document.body.appendChild(f); f.submit();
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pick]'), pf = e.target.closest('[data-pickf]');
+    if (b) {
+      var w = b.closest('[data-geo]');
+      load().then(function (g) {
+        if (b.dataset.pick === 'country') open('Select your country', g.map(function (c) { return c.n; }), function (n) { setCountry(w, n); });
+        else {
+          var c = w.querySelector('[data-cv]').value;
+          var rec = g.filter(function (x) { return x.n === c; })[0];
+          open('Select your city', rec ? rec.k : [], function (n) { setCity(w, n); }, true);
+        }
+      });
+    }
+    if (pf) {
+      var edit = document.querySelector('.edit');
+      load().then(function (g) {
+        if (pf.dataset.pickf === 'country') open('Select your country', g.map(function (c) { return c.n; }), function (n) { submitField('country', n); });
+        else {
+          var rec = g.filter(function (x) { return x.n === edit.dataset.country; })[0];
+          if (!edit.dataset.country) { alert('Choose your country first.'); return; }
+          open('Select your city', rec ? rec.k : [], function (n) { submitField('city', n); }, true);
+        }
+      });
+    }
+    var c2 = e.target.closest('[data-copy]');
+    if (c2 && !document.querySelector('.edit') && navigator.clipboard) navigator.clipboard.writeText(c2.dataset.copy).then(function () { c2.textContent = 'Copied'; });
+    var ns = e.target.closest('[data-nshare]');
+    if (ns && navigator.share) navigator.share({ title: ns.dataset.title, url: ns.dataset.url }).catch(function () {});
+    else if (ns && navigator.clipboard) navigator.clipboard.writeText(ns.dataset.url).then(function () { ns.textContent = 'Link copied'; });
+  });
+})();

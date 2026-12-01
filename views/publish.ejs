@@ -1,9 +1,5 @@
 <%- include('head', { title: 'Go live | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
-<% var TIERS = [
-  ['1', 'Tier 1', 'Identity', 'Free for 3 days', ['Photo and name', 'Country and optional age', '20-character bio', 'Public or hidden switches', 'QR card']],
-  ['2', 'Tier 2', 'Short intro', open ? 'Free preview' : 'Coming soon', ['Everything in Tier 1', '150-character bio', 'Profession tag']],
-  ['3', 'Tier 3', 'Full profile', open ? 'Free preview' : 'Coming soon', ['Everything in Tier 2', '1000-character bio', 'Achievements and links', 'Email and contact']]
-]; %>
+<% var prog = refs % need; %>
 <section class="dash">
   <% if (msg) { %><p class="ok"><%= msg %></p><% } %>
   <% if (live && !plans) { %>
@@ -25,14 +21,18 @@
   <% } else { %>
     <div class="hello"><h1>Make your profile <span class="g">live</span></h1><p>Choose a plan. Each plan has its own page.</p></div>
     <div class="tcs">
-      <% TIERS.forEach(function (t) { %>
-      <div class="tcb plc"><% if (t[0] === '3') { %><span class="rib">Most complete</span><% } %>
-        <span class="tt"><b><%= t[1] %></b></span>
-        <em><%= t[2] %></em><strong class="pr"><%= t[3] %></strong>
-        <ul><% t[4].forEach(function (f) { %><li><svg class="i"><use href="#i-check"/></svg><%= f %></li><% }) %></ul>
-        <a class="btn big" href="/publish/<%= t[0] %>">Choose <%= t[1] %></a>
-      </div>
-      <% }) %>
+      <div class="tcb plc"><span class="tt"><b>Tier 1</b></span><em>Identity</em><strong class="pr">Free for 3 days</strong>
+        <ul><li><svg class="i"><use href="#i-check"/></svg>Photo and name</li><li><svg class="i"><use href="#i-check"/></svg>Country and optional age</li><li><svg class="i"><use href="#i-check"/></svg>20-character bio</li><li><svg class="i"><use href="#i-check"/></svg>QR card</li></ul>
+        <a class="btn big" href="/publish/1">Choose Tier 1</a></div>
+      <div class="tcb plc"><span class="tt"><b>Tier 2</b></span><em>Short intro</em>
+        <strong class="pr"><%= (unlocked || open) ? (open && !unlocked ? 'Free preview' : 'Unlocked') : 'Invite ' + need + ' friends' %></strong>
+        <ul><li><svg class="i"><use href="#i-check"/></svg>Everything in Tier 1</li><li><svg class="i"><use href="#i-check"/></svg>150-character bio</li><li><svg class="i"><use href="#i-check"/></svg>Profession tag</li></ul>
+        <% if (!unlocked && !open) { %><div class="mini2"><i style="width:<%= Math.round(prog / need * 100) %>%"></i></div><small class="hint"><%= prog %> of <%= need %> friends are live</small><a class="btn big" href="/referrals">Invite friends</a>
+        <% } else { %><a class="btn big" href="/publish/2">Choose Tier 2</a><% } %></div>
+      <div class="tcb plc"><span class="rib">Most complete</span><span class="tt"><b>Tier 3</b></span><em>Full profile</em>
+        <strong class="pr"><%= open ? 'Free preview' : money(p.country) %></strong>
+        <ul><li><svg class="i"><use href="#i-check"/></svg>Everything in Tier 2</li><li><svg class="i"><use href="#i-check"/></svg>1000-character bio</li><li><svg class="i"><use href="#i-check"/></svg>Achievements and links</li><li><svg class="i"><use href="#i-check"/></svg>Email and contact</li></ul>
+        <a class="btn big" href="/publish/3">Choose Tier 3</a></div>
     </div>
   <% } %>
 </section>
