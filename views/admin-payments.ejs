@@ -1,0 +1,12 @@
+<%- include('head', { title: 'Payments | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
+<section class="dash adm">
+  <div class="hello"><h1>Payments</h1><p>Tier 3 payments through Paystack.</p></div>
+  <%- include('admin-nav', { tab: 'p' }) %>
+  <% if (!on) { %><p class="err">PAYSTACK_SECRET_KEY is not set on the server, so payments are off.</p><% } %>
+  <div class="stats"><% var cur = Object.keys(totals); if (!cur.length) { %><div class="stat"><b>0</b><span>Paid so far</span></div><% } cur.forEach(function (c) { %><div class="stat"><b><%= c === 'NGN' ? '₦' : '$' %><%= totals[c].toLocaleString('en-US') %></b><span>Paid in <%= c %></span></div><% }) %></div>
+  <div class="card2"><h3>Latest payments</h3>
+    <% if (!list.length) { %><p class="hint">No payments yet.</p><% } else { %>
+    <ul class="pl"><% list.forEach(function (x) { %><li><span>@<%= x.username %> | <%= x.period === 'year' ? 'Yearly' : 'Monthly' %> | <%= new Date(x.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) %><br><small><%= x.ref %></small></span><b><%= x.currency === 'NGN' ? '₦' : '$' %><%= (x.minor / 100).toLocaleString('en-US') %> <em class="pst <%= x.status %>"><%= x.status %></em></b></li><% }) %></ul><% } %>
+  </div>
+</section>
+<%- include('foot') %>

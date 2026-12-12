@@ -1,7 +1,7 @@
 <%- include('head', { title: 'Tier ' + tier + ' | CP Global', noindex: true, page: 'app', back: '/publish/plans', strict: true }) %>
-<% var T = ['', 'Identity', 'Short intro', 'Full profile'][tier]; var cap = tier === 1 ? 20 : 150; var blocked = tier > 1 && !open; var price = tier === 3 ? money(p.country) : ''; %>
+<% var T = ['', 'Identity', 'Short intro', 'Full profile'][tier]; var cap = tier === 1 ? 20 : 150; var blocked = tier > 1 && !open; var price = tier === 3 ? money(p.country) + ' or ' + moneyYear(p.country) : ''; var toPay = tier === 3 && blocked; %>
 <section class="dash">
-  <div class="hello"><h1>Tier <%= tier %> <span class="g"><%= T %></span></h1><p>Check your details, then <%= blocked ? 'save them' : 'publish' %>.<% if (tier === 3) { %> Price: <b><%= price %></b>.<% } %><% if (tier === 2 && blocked) { %> Unlock it by inviting friends: <a href="/referrals"><%= refs % need %> of <%= need %></a>.<% } %></p></div>
+  <div class="hello"><h1>Tier <%= tier %> <span class="g"><%= T %></span></h1><p>Check your details, then <%= toPay ? 'continue to payment' : (blocked ? 'save them' : 'publish') %>.<% if (tier === 3) { %> Price: <b><%= price %></b>.<% } %><% if (tier === 2 && blocked) { %> Unlock it by inviting friends: <a href="/referrals"><%= refs % need %> of <%= need %></a>.<% } %></p></div>
   <% if (msg) { %><p class="ok"><%= msg %></p><% } %>
   <% if (err) { %><p class="err"><%= err %></p><% } %>
   <form method="post" action="/publish/<%= tier %>" class="sws">
@@ -24,11 +24,13 @@
 
     <div class="card2 form"><div class="sh"><svg class="i"><use href="#i-edit"/></svg><div><h3><%= tier === 1 ? 'Short bio' : 'Bio' %></h3><p><%= cap %> characters. No links.</p></div></div>
       <label>Bio<textarea name="bio" maxlength="<%= cap %>" rows="<%= tier === 1 ? 2 : 3 %>" placeholder="Who you are"><%= (p.bio || '').slice(0, cap) %></textarea></label>
+      <% if (aiOn) { %><div class="aibar" data-aibar><select data-ai-tone aria-label="Tone"><option value="professional">Professional</option><option value="friendly">Friendly</option><option value="bold">Bold</option></select><button type="button" class="btn alt small" data-ai="bio" data-ai-target="textarea[name=bio]">Improve with AI</button><span class="aist" role="status"></span></div><% } %>
     </div>
 
     <% if (tier === 3) { %>
     <div class="card2 form"><div class="sh"><svg class="i"><use href="#i-share"/></svg><div><h3>Full profile</h3><p>Your story, links and contact.</p></div></div>
       <label>Professional biography<textarea name="bio_long" maxlength="1000" rows="6"><%= p.bio_long || '' %></textarea></label>
+      <% if (aiOn) { %><div class="aibar" data-aibar><select data-ai-tone aria-label="Tone"><option value="professional">Professional</option><option value="friendly">Friendly</option><option value="bold">Bold</option></select><button type="button" class="btn alt small" data-ai="bio_long" data-ai-target="textarea[name=bio_long]">Improve with AI</button><span class="aist" role="status"></span></div><% } %>
       <label>Achievements (one per line, up to 6)<textarea name="achievements" maxlength="700" rows="4"><%= p.achievements || '' %></textarea></label>
       <% for (var k = 0; k < 3; k++) { %><label>Link <%= k + 1 %><input name="link<%= k + 1 %>" type="url" maxlength="200" placeholder="https://" value="<%= (p.links && p.links[k]) || '' %>"></label><% } %>
       <label>Public email<input type="email" name="public_email" maxlength="120" value="<%= p.public_email || '' %>"></label>
@@ -37,8 +39,8 @@
     </div>
     <% } %>
 
-    <% if (blocked) { %><p class="hint"><%= tier === 2 ? 'Tier 2 is not unlocked yet. You can save these details now.' : 'Paid plans open soon. You can save these details now.' %> Tier 1 can go live free today.</p><% } %>
-    <div class="pbar2"><div><small>Plan</small><b>Tier <%= tier %></b></div><button class="btn"><%= blocked ? 'Save details' : 'Publish my profile' %></button></div>
+    <% if (blocked) { %><p class="hint"><%= tier === 2 ? 'Tier 2 is not unlocked yet. You can save these details now.' : 'Tier 3 is a paid plan. Your details are saved, then you pay with Paystack and go live.' %> Tier 1 can go live free today.</p><% } %>
+    <div class="pbar2"><div><small>Plan</small><b>Tier <%= tier %></b></div><button class="btn"><%= toPay ? 'Continue to payment' : (blocked ? 'Save details' : 'Publish my profile') %></button></div>
   </form>
 </section>
 <%- include('foot') %>

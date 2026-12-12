@@ -1,0 +1,26 @@
+<%- include('head', { title: 'Tier 3 payment | CP Global', noindex: true, page: 'app', back: '/publish/plans', strict: true }) %>
+<% var fd = function (d) { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+   var save = Math.round(month.major * 12 - year.major); %>
+<section class="dash">
+  <div class="hello"><h1>Tier 3 <span class="g">Full profile</span></h1><p>Pay securely with Paystack. Your details are already saved.</p></div>
+  <% if (msg) { %><p class="ok"><%= msg %></p><% } %>
+  <% if (err) { %><p class="err"><%= err %></p><% } %>
+  <% if (p.paid_active) { %><div class="card2 bill"><div><h3>Tier 3 is active</h3><p class="hint">Until <%= fd(p.paid_until) %>. Paying again adds time to the end of your current period.</p></div><a class="btn small" href="/publish/3">Edit details</a></div><% } %>
+  <% if (!payOn) { %><p class="err">Payments are not switched on yet. Your details are saved, so you can come back and pay later.</p><% } %>
+
+  <form method="post" action="/pay/start" class="sws">
+    <input type="hidden" name="csrf" value="<%= csrf %>">
+    <div class="card2 form"><div class="sh"><svg class="i"><use href="#i-card"/></svg><div><h3>Choose how to pay</h3><p>Charged in <%= month.currency === 'NGN' ? 'naira' : 'US dollars' %>.</p></div></div>
+      <div class="popts">
+        <label class="popt"><input type="radio" name="period" value="month" checked><span><b>Monthly</b><strong><%= month.symbol %><%= month.major.toLocaleString('en-US') %></strong><small>per month</small></span></label>
+        <label class="popt"><input type="radio" name="period" value="year"><span><b>Yearly</b><strong><%= year.symbol %><%= year.major.toLocaleString('en-US') %></strong><small><%= save > 0 ? 'save ' + year.symbol + save.toLocaleString('en-US') + ' a year' : 'per year' %></small></span></label>
+      </div>
+      <p class="hint">Card, bank transfer and other options are handled by Paystack. CP Global never sees your card details. Tier 3 does not renew by itself.</p>
+    </div>
+    <div class="pbar2"><div><small>Pay with</small><b>Paystack</b></div><button class="btn" <%= payOn ? '' : 'disabled' %>>Continue to payment</button></div>
+  </form>
+
+  <% if (history.length) { %><div class="card2"><h3>Recent payments</h3>
+    <ul class="pl"><% history.forEach(function (x) { %><li><span><%= fd(x.paid_at || x.at) %> | <%= x.period === 'year' ? 'Yearly' : 'Monthly' %></span><b><%= x.currency === 'NGN' ? '₦' : '$' %><%= (x.minor / 100).toLocaleString('en-US') %></b></li><% }) %></ul></div><% } %>
+</section>
+<%- include('foot') %>

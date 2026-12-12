@@ -1,0 +1,15 @@
+<%- include('head', { title: (s ? 'Edit story' : 'New story') + ' | CP Global', noindex: true, page: 'app', back: '/stories', strict: true }) %>
+<section class="dash">
+  <div class="hello"><h1><%= s ? 'Edit' : 'Write' %> a <span class="g">story</span></h1><p>Plain text. Separate paragraphs with a blank line. No links.</p></div>
+  <% if (error) { %><p class="err"><%= error %></p><% } %>
+  <form method="post" action="/stories" class="sws">
+    <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="id" value="<%= s ? s.id : '' %>">
+    <div class="card2 form">
+      <label>Title<input name="title" maxlength="80" required value="<%= v.title %>" placeholder="How I started"></label>
+      <label>Story<textarea name="body" maxlength="3000" rows="12" required data-count placeholder="Tell it in your own words"><%= v.body %></textarea></label>
+      <p class="hint cnt" data-cnt>0 / 3000</p>
+    </div>
+    <div class="pbar2"><div><small>Story</small><b><%= s ? 'Editing' : 'New' %></b></div><button class="btn">Save story</button></div>
+  </form>
+</section>
+<%- include('foot') %>

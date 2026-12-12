@@ -1,0 +1,27 @@
+<%- include('head', { title: 'Analytics | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
+<% var lab = function (d) { return new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }); }; %>
+<section class="dash">
+  <div class="hello"><h1>Page <span class="g">analytics</span></h1><p>Who is finding your page. Last 30 days.</p></div>
+  <% if (!live) { %><p class="hint">Your page is not live, so nobody can visit it yet.</p><% } %>
+  <div class="stats">
+    <div class="stat"><svg class="i"><use href="#i-eye"/></svg><b><%= t.v30 %></b><span>Views</span></div>
+    <div class="stat"><svg class="i"><use href="#i-user"/></svg><b><%= t.u30 %></b><span>Unique visitors</span></div>
+    <div class="stat"><svg class="i"><use href="#i-clock"/></svg><b><%= t.v7 %></b><span>Last 7 days</span></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><svg class="i"><use href="#i-search"/></svg><b><%= t.g30 %></b><span>From Google</span></div>
+    <div class="stat"><svg class="i"><use href="#i-qr"/></svg><b><%= t.q30 %></b><span>QR scans</span></div>
+    <div class="stat"><svg class="i"><use href="#i-chart"/></svg><b><%= p.views || 0 %></b><span>All time views</span></div>
+  </div>
+  <div class="card2"><h3>Views per day</h3>
+    <% if (t.v30 === 0) { %><p class="hint">No visits yet. Share your link or QR code to get started.</p><% } else { %>
+    <div class="bars" role="img" aria-label="Views per day for the last 30 days"><% days.forEach(function (d) { %><i title="<%= lab(d.d) %>: <%= d.v %>" style="height:<%= Math.max(3, Math.round(d.v / max * 100)) %>%" class="<%= d.v ? 'on' : '' %>"></i><% }) %></div>
+    <div class="baxis"><span><%= lab(days[0].d) %></span><span><%= lab(days[days.length - 1].d) %></span></div>
+    <p class="hint">Best day: <b><%= lab(best.d) %></b> with <%= best.v %> view<%= best.v === 1 ? '' : 's' %>.</p><% } %>
+  </div>
+  <div class="card2"><h3>Good to know</h3>
+    <p class="hint">Your own visits and search engine crawlers are not counted. Unique visitors are counted per day. From Google counts visits that arrive from a Google results page when the visitor's browser shares where they came from, so the real number can be higher.</p>
+    <% if (p.tier === 3) { %><p class="hint">You have <%= stories %> published stor<%= stories === 1 ? 'y' : 'ies' %>. <a href="/stories">Manage stories</a></p><% } %>
+  </div>
+</section>
+<%- include('foot') %>

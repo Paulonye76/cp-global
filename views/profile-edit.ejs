@@ -57,6 +57,7 @@
     <input type="hidden" name="csrf" value="<%= csrf %>"><input type="hidden" name="field">
     <h3 data-st></h3>
     <div data-sf></div>
+    <% if (aiOn) { %><div class="aibar" data-aibar hidden><select data-ai-tone aria-label="Tone"><option value="professional">Professional</option><option value="friendly">Friendly</option><option value="bold">Bold</option></select><button type="button" class="btn alt small" data-ai="bio">Improve with AI</button><span class="aist" role="status"></span></div><% } %>
     <p class="hint" data-sh></p>
     <button class="btn big" data-save>Save</button>
     <button type="button" class="btn ghost big" data-sheet-close>Cancel</button>

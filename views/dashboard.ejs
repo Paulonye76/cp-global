@@ -1,7 +1,6 @@
 <%- include('head', { title: 'Dashboard | CP Global', noindex: true, page: 'app' }) %>
 <% var items = [['Full name', !!p.full_name], ['Country', !!p.country], ['Date of birth', !!p.dob], ['What you do', !!p.category], ['Photo', p.has_photo]];
    var pct = Math.round(items.filter(function (x) { return x[1]; }).length / items.length * 100);
-   var paused = !live && p.trial_used && !p.unpublished;
    var url = base + '/' + p.username;
    var title = '@' + p.username + (p.show_name ? ' | ' + p.full_name : '') + ' | CP Global';
    var vs = p.verify_status || 'none'; %>
@@ -12,13 +11,12 @@
   <div class="hero2 <%= live ? 'live' : '' %>">
     <div class="ringp" style="--p:<%= pct %>"><b><%= pct %>%</b><span>complete</span></div>
     <div class="h2c">
-      <% if (live) { %><h2>You are live on Google</h2><p><%= daysLeft !== null ? 'Free trial ends in ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + '.' : 'Your page is public.' %></p>
+      <% if (live) { %><h2>You are live on Google</h2><p>Your page is public.</p>
         <a class="btn" href="/<%= p.username %>">View my page</a> <a class="btn alt" href="/publish/plans">Change plan</a>
         <form class="inl" method="post" action="/profile/offline"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn ghost">Take it offline</button></form>
       <% } else if (p.unpublished) { %><h2>Your page is hidden</h2><p>It is not on Google right now.</p>
         <form class="inl" method="post" action="/profile/online"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn">Make it live again</button></form> <a class="btn ghost" href="/publish/plans">Change plan</a>
-      <% } else if (paused) { %><h2>Your page is paused</h2><p>Choose a plan to go live again.</p><a class="btn" href="/publish">Choose a plan</a>
-      <% } else { %><h2>Make your profile live on Google</h2><p>Choose a plan, check your details and publish. Your first 3 days are free.</p><a class="btn shine" href="/publish">Make it live</a><% } %>
+      <% } else { %><h2>Make your profile live on Google</h2><p>Check your details and publish. Tier 1 is free.</p><a class="btn shine" href="/publish">Make it live</a><% } %>
     </div>
   </div>
 
@@ -37,6 +35,10 @@
       <p class="hint">From Google Search Console, checked <%= new Date(p.vis.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) %><%= p.vis.crawled ? '. Last crawled ' + new Date(p.vis.crawled).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '' %>.</p><% } %>
     <% if (gsc && live) { %><form method="post" action="/visibility/check"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn alt small">Check now</button></form><% } %>
   </div>
+
+  <% if (p.paid_until) { var pd = new Date(p.paid_until).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); %>
+  <div class="card2 bill"><div><h3>Tier 3 <%= p.paid_active ? 'is active' : 'has ended' %></h3><p class="hint"><%= p.paid_active ? 'Active until ' + pd + '. It does not renew by itself.' : 'It ended on ' + pd + '. Your page shows Tier 1 until you renew.' %></p></div><a class="btn small" href="/pay"><%= p.paid_active ? 'Extend' : 'Renew' %></a></div>
+  <% } %>
 
   <div class="card2 vcard <%= vs %>">
     <svg class="vb big3"><use href="#i-seal"/></svg>
@@ -75,6 +77,8 @@
       <button type="button" data-share data-url="<%= url %>" data-title="<%= title %>" data-csrf="<%= csrf %>"><svg class="i"><use href="#i-share"/></svg><span>Share page</span></button>
       <a href="/dashboard/qr"><svg class="i"><use href="#i-qr"/></svg>QR code</a>
       <a href="/publish/plans"><svg class="i"><use href="#i-shield"/></svg>Change plan</a>
+      <a href="/analytics"><svg class="i"><use href="#i-chart"/></svg>Analytics</a>
+      <a href="/stories"><svg class="i"><use href="#i-edit"/></svg>Stories</a>
       <a href="/discover"><svg class="i"><use href="#i-compass"/></svg>Discover</a>
       <a href="/<%= p.username %>"><svg class="i"><use href="#i-eye"/></svg>My page</a>
     </div>

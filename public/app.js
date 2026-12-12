@@ -275,6 +275,8 @@
       if (+d.max) el.maxLength = +d.max;
       if (d.locked) { el.disabled = true; save.hidden = true; } else save.hidden = false;
       body.appendChild(el);
+      var ab = sh.querySelector('[data-aibar]');
+      if (ab) { ab.hidden = d.edit !== 'bio' || !!d.locked; var as = ab.querySelector('.aist'); if (as) as.textContent = ''; }
       if (d.edit === 'category') {
         var ot = document.createElement('input');
         ot.name = 'other'; ot.className = 'big-in2'; ot.maxLength = 40; ot.placeholder = 'Tell us what you do'; ot.value = d.other || '';
@@ -407,5 +409,36 @@
     var ns = e.target.closest('[data-nshare]');
     if (ns && navigator.share) navigator.share({ title: ns.dataset.title, url: ns.dataset.url }).catch(function () {});
     else if (ns && navigator.clipboard) navigator.clipboard.writeText(ns.dataset.url).then(function () { ns.textContent = 'Link copied'; });
+  });
+})();
+
+/* character counters, AI bio helper */
+(function () {
+  document.querySelectorAll('textarea[data-count]').forEach(function (t) {
+    var out = document.querySelector('[data-cnt]');
+    var upd = function () { if (out) out.textContent = t.value.length + ' / ' + t.maxLength; };
+    t.addEventListener('input', upd); upd();
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ai]');
+    if (!b) return;
+    var bar = b.closest('[data-aibar]');
+    var ta = document.querySelector(b.getAttribute('data-ai-target') || '[data-sf] textarea');
+    var st = bar && bar.querySelector('.aist');
+    var tone = bar && bar.querySelector('[data-ai-tone]');
+    var say = function (m, bad) { if (st) { st.textContent = m; st.className = 'aist' + (bad ? ' bad' : ''); } };
+    if (!ta || ta.value.trim().length < 5) { say('Write a few words about yourself first.', true); return; }
+    var tok = (document.querySelector('input[name=csrf]') || {}).value || '';
+    b.disabled = true; say('Writing...');
+    fetch('/api/ai/bio', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'x-csrf': tok, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ field: b.getAttribute('data-ai'), draft: ta.value, tone: tone ? tone.value : 'professional' })
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        b.disabled = false;
+        if (x.ok && x.j.text) { ta.value = x.j.text; ta.dispatchEvent(new Event('input')); say('Done. Check it, then save.'); }
+        else say(x.j.error || 'The helper is not available right now.', true);
+      }).catch(function () { b.disabled = false; say('Could not reach the helper.', true); });
   });
 })();

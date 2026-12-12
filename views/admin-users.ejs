@@ -7,7 +7,7 @@
   <% list.forEach(function (u) { var isAdmin = u.email === ADMIN_EMAIL; %>
   <div class="card2 ucard">
     <div class="uh"><div><b>@<%= u.username %></b><% if (u.verify_status === 'verified') { %><svg class="vb"><use href="#i-seal"/></svg><% } %><small><%= u.email %></small></div>
-      <span class="chip <%= u.suspended ? 'bad' : (live(u) ? 'ok' : '') %>"><%= u.suspended ? 'Hidden' : (live(u) ? 'Live' : (u.trial_used ? 'Paused' : 'Draft')) %></span></div>
+      <span class="chip <%= u.suspended ? 'bad' : (live(u) ? 'ok' : '') %>"><%= u.suspended ? 'Hidden' : (live(u) ? 'Live' : (u.unpublished ? 'Paused' : 'Draft')) %></span></div>
     <p class="hint"><%= u.full_name %> | Tier <%= u.tier || 1 %> | <%= u.views || 0 %> views | <%= u.verify_status || 'none' %> | joined <%= new Date(u.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) %><%= u.featured ? ' | featured' : '' %></p>
     <% if (!isAdmin) { %>
     <form method="post" action="/admin/users/<%= u.user_id %>" class="uact">

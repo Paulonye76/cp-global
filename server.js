@@ -16,14 +16,13 @@ const PORT = process.env.PORT || 3000;
 const SECRET = process.env.JWT_SECRET || store.secret();
 const PROD = process.env.NODE_ENV === 'production';
 const BASE = (process.env.BASE_URL || 'http://localhost:' + PORT).replace(/\/$/, '');
-const TRIAL_DAYS = 3;
 const VERSION = process.env.RENDER_GIT_COMMIT || String(Date.now());
 const GEO = JSON.parse(fs.readFileSync(path.join(__dirname, 'public', 'geo.json'), 'utf8'));
 const COUNTRIES = new Set(GEO.map(c => c.n));
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 
 const RESERVED = new Set(['admin', 'support', 'login', 'logout', 'register', 'dashboard', 'api', 'photo', 'qr',
-  'sitemap', 'robots', 'about', 'terms', 'privacy', 'pricing', 'help', 'static', 'public', 'cpglobal', 'cp_global', 'discover', 'notifications', 'verify', 'publish', 'welcome', 'features', 'plans', 'faq', 'how', 'auth', 'cpadmin', 'about', 'contact', 'takedown', 'refund', 'disclaimer', 'support', 'settings', 'referrals']);
+  'sitemap', 'robots', 'about', 'terms', 'privacy', 'pricing', 'help', 'static', 'public', 'cpglobal', 'cp_global', 'discover', 'notifications', 'verify', 'publish', 'welcome', 'features', 'plans', 'faq', 'how', 'auth', 'cpadmin', 'about', 'contact', 'takedown', 'refund', 'disclaimer', 'support', 'settings', 'referrals', 'stories', 'analytics', 'pay']);
 const USERNAME_RE = /^(?!.*\.\.)[a-z0-9_][a-z0-9._]{1,18}[a-z0-9_]$/;
 const CATS = ['Creator', 'Professional', 'Business owner', 'Student', 'Artist', 'Other'];
 const GOALS = ['Be found on Google', 'Share my work', 'Build my brand', 'Network', 'Just exploring'];
@@ -49,9 +48,7 @@ function usernameError(u) {
 }
 function isLive(p) {
   if (p.suspended || p.unpublished) return false;
-  const now = Date.now();
-  if (p.status === 'active') return p.paid_until && new Date(p.paid_until).getTime() > now;
-  return p.status === 'trial' && new Date(p.trial_ends_at).getTime() > now;
+  return p.status === 'live' || p.status === 'active' || p.status === 'trial';
 }
 function ageOf(dob) {
   if (!dob) return null;
@@ -77,7 +74,8 @@ app.use(helmet({
       'connect-src': ["'self'", 'https://cdn.jsdelivr.net', 'https://storage.googleapis.com'],
       'worker-src': ["'self'", 'blob:'],
       'img-src': ["'self'", 'data:', 'blob:'],
-      'media-src': ["'self'", 'blob:']
+      'media-src': ["'self'", 'blob:'],
+      'form-action': ["'self'", 'https://checkout.paystack.com']
     })
   }
 }));
@@ -92,10 +90,12 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 *
 app.use((req, res, next) => {
   if (req.query && req.query.ref) res.cookie('ref', String(req.query.ref).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), { httpOnly: true, sameSite: 'lax', secure: PROD, maxAge: 30 * 864e5 });
   const S = store.settings();
-  const per = S.pricePeriod === 'one time' ? ' one time' : ' / ' + (S.pricePeriod || 'month');
   res.locals.S = S;
-  res.locals.money = (country) => (country === 'Nigeria' ? '₦' + fmt(S.tier3NGN) : '$' + S.tier3USD) + per;
-  res.locals.moneyBoth = () => '₦' + fmt(S.tier3NGN) + ' in Nigeria, $' + S.tier3USD + ' elsewhere' + per;
+  res.locals.money = (country) => (country === 'Nigeria' ? '₦' + fmt(S.tier3NGN) : '$' + S.tier3USD) + ' / month';
+  res.locals.moneyYear = (country) => (country === 'Nigeria' ? '₦' + fmt(S.tier3YearNGN) : '$' + S.tier3YearUSD) + ' / year';
+  res.locals.moneyBoth = () => '₦' + fmt(S.tier3NGN) + ' in Nigeria, $' + S.tier3USD + ' elsewhere / month';
+  res.locals.aiOn = !!process.env.GROQ_API_KEY;
+  res.locals.payOn = !!process.env.PAYSTACK_SECRET_KEY;
   res.locals.user = null;
   res.locals.csrf = '';
   res.locals.unread = 0;
@@ -188,7 +188,7 @@ app.post('/register', authLimit, async (req, res) => {
   if (b.age13 !== 'on' || b.terms !== 'on') return fail('Confirm you are 13 or older and accept the terms.', 0, 'home');
   try {
     const hash = await bcrypt.hash(String(b.password), 12);
-    const id = store.createAccount({ email: v.email, hash, username: v.username, full_name: v.full_name, country: v.country, trialDays: TRIAL_DAYS, referredBy: refOf(req) });
+    const id = store.createAccount({ email: v.email, hash, username: v.username, full_name: v.full_name, country: v.country, referredBy: refOf(req) });
     startSession(res, id);
     res.redirect('/welcome');
   } catch (e) {
@@ -217,8 +217,7 @@ app.get('/dashboard', requireAuth, async (req, res) => {
   const p = myProfile(req.user.id);
   if (!p) { res.clearCookie('cp'); return res.redirect('/login'); }
   if (!p.onboarded) return res.redirect('/welcome');
-  const daysLeft = p.status === 'trial' ? Math.max(0, Math.ceil((new Date(p.trial_ends_at) - Date.now()) / 864e5)) : null;
-  res.render('dashboard', { p, live: isLive(p), daysLeft, msg: req.query.m || null, error: null, status: statusOf(p), gsc: gscOn() });
+  res.render('dashboard', { p, live: isLive(p), msg: req.query.m || null, error: null, status: statusOf(p), gsc: gscOn() });
 });
 
 app.post('/dashboard', requireAuth, checkCsrf, async (req, res) => {
@@ -305,7 +304,7 @@ app.post('/register/google', authLimit, async (req, res) => {
   if (uerr) return fail(uerr);
   try {
     const hash = await bcrypt.hash(crypto.randomBytes(24).toString('hex'), 10);
-    const id = store.createAccount({ email: g.email, hash, google: true, username, full_name: (g.name || g.email.split('@')[0]).slice(0, 60), country: '', trialDays: TRIAL_DAYS, referredBy: refOf(req) });
+    const id = store.createAccount({ email: g.email, hash, google: true, username, full_name: (g.name || g.email.split('@')[0]).slice(0, 60), country: '', referredBy: refOf(req) });
     res.clearCookie('gp');
     startSession(res, id);
     res.redirect('/welcome');
@@ -410,7 +409,6 @@ function statusOf(p) {
   if (p.verify_status === 'pending') return { label: 'Under review', tone: 'warn', step: 1, text: 'We are reviewing your verification. We will message you when it is done.', cta: null };
   if (isLive(p)) return { label: 'Live', tone: 'ok', step: 2, text: 'Your page is public.', cta: ['View my page', '/' + p.username] };
   if (p.unpublished) return { label: 'Paused', tone: '', step: 2, text: 'You hid your page. It is not on Google right now.', cta: ['Go live again', '/publish'] };
-  if (p.trial_used) return { label: 'Paused', tone: '', step: 2, text: 'Your free trial ended. Choose a plan to go live again.', cta: ['Choose a plan', '/publish/plans'] };
   return { label: 'Draft', tone: '', step: 0, text: 'Your page is not live yet.', cta: ['Go live', '/publish'] };
 }
 
@@ -655,7 +653,7 @@ app.get('/admin', requireAdmin, (req, res) => {
     gsc: gscOn(),
     tickets: store.allTickets().filter(t => t.status !== 'closed').length,
     requests: store.allRequests().filter(r => r.status === 'open').length,
-    funnel: [['Registered', ps.length], ['Finished onboarding', ps.filter(p => p.onboarded).length], ['Published a page', ps.filter(p => p.trial_used || p.status === 'active').length], ['Verified', ps.filter(p => p.verify_status === 'verified').length], ['Live right now', live.length]],
+    funnel: [['Registered', ps.length], ['Finished onboarding', ps.filter(p => p.onboarded).length], ['Published a page', ps.filter(p => p.status !== 'draft').length], ['Verified', ps.filter(p => p.verify_status === 'verified').length], ['Live right now', live.length]],
     days,
     sources: tally(ps, p => p.source), cats: tally(ps, p => p.category_label), countries: tally(ps, p => p.country),
     tiers: tally(live, p => 'Tier ' + (p.tier || 1)),
@@ -695,11 +693,10 @@ app.post('/admin/settings', requireAdmin, checkCsrf, (req, res) => {
   const b = req.body;
   store.setSettings({
     announcement: String(b.announcement || '').trim().slice(0, 200),
-    trialDays: Math.min(30, Math.max(1, parseInt(b.trialDays, 10) || 3)),
     openTiers: b.openTiers === 'on', signupsOpen: b.signupsOpen === 'on',
-    tier3USD: Math.max(0, parseFloat(b.tier3USD) || 5), tier3NGN: Math.max(0, parseInt(b.tier3NGN, 10) || 5000),
-    referralsNeeded: Math.min(50, Math.max(1, parseInt(b.referralsNeeded, 10) || 5)),
-    pricePeriod: pick(b.pricePeriod, ['month', 'year', 'one time']) || 'month'
+    tier3USD: Math.max(1, parseFloat(b.tier3USD) || 5), tier3NGN: Math.max(100, parseInt(b.tier3NGN, 10) || 5000),
+    tier3YearUSD: Math.max(1, parseFloat(b.tier3YearUSD) || 50), tier3YearNGN: Math.max(100, parseInt(b.tier3YearNGN, 10) || 50000),
+    referralsNeeded: Math.min(50, Math.max(1, parseInt(b.referralsNeeded, 10) || 5))
   });
   res.redirect('/admin/settings?m=Saved');
 });
@@ -810,7 +807,7 @@ app.get('/publish/:tier', requireAuth, (req, res) => {
   if (!p) return;
   const tier = parseInt(req.params.tier, 10);
   if ([1, 2, 3].indexOf(tier) < 0) return res.redirect('/publish/plans');
-  res.render('publish-form', { p, tier, open: tier === 1 || tiersOpen() || (tier === 2 && tier2Open(p)), need: NEEDED(), refs: counted(p.user_id), CATS, msg: req.query.m || null, err: req.query.e || null });
+  res.render('publish-form', { p, tier, open: tier === 1 || tiersOpen() || (tier === 2 && tier2Open(p)) || (tier === 3 && p.paid_active), need: NEEDED(), refs: counted(p.user_id), CATS, msg: req.query.m || null, err: req.query.e || null });
 });
 
 app.post('/publish/:tier', requireAuth, checkCsrf, (req, res) => {
@@ -842,16 +839,15 @@ app.post('/publish/:tier', requireAuth, checkCsrf, (req, res) => {
     f.show_contact = b.show_contact === 'on';
   }
   if (p.suspended) { store.updateProfile(req.user.id, f); return goBack('An administrator has hidden your page.', true); }
-  if (tier > 1 && !tiersOpen() && !(tier === 2 && tier2Open(p))) {
+  if (tier === 2 && !tier2Open(p)) {
     store.updateProfile(req.user.id, f);
-    return goBack(tier === 2 ? 'Saved. Invite ' + NEEDED() + ' friends who make their profiles live to unlock Tier 2.' : 'Saved. Paid plans open soon, so Tier 3 cannot go live yet. Choose Tier 1 to go live free now.');
+    return goBack('Saved. Invite ' + NEEDED() + ' friends who make their profiles live to unlock Tier 2.');
   }
-  const f2 = Object.assign({}, f, { unpublished: false, tier });
-  if (!isLive(p) && !p.trial_used) {
-    f2.status = 'trial'; f2.trial_used = true;
-    f2.trial_ends_at = new Date(Date.now() + store.settings().trialDays * 864e5).toISOString();
+  if (tier === 3 && !tiersOpen() && !p.paid_active) {
+    store.updateProfile(req.user.id, f);
+    return res.redirect('/pay');
   }
-  if (!isLive(Object.assign({}, p, f2))) { store.updateProfile(req.user.id, f); return goBack('Your free trial has ended. Plans open soon.'); }
+  const f2 = Object.assign({}, f, { unpublished: false, tier, status: p.paid_active ? 'active' : 'live' });
   store.updateProfile(req.user.id, f2);
   creditReferral(Object.assign({}, p, f2));
   store.notify(req.user.id, 'live', { title: 'You are live on Google', body: 'Your page is public. Google can take a few days to show it.', label: 'View my page', url: '/' + p.username });
@@ -867,7 +863,7 @@ app.post('/profile/online', requireAuth, checkCsrf, (req, res) => {
   const p = myProfile(req.user.id);
   if (!p) return res.redirect('/login');
   store.updateProfile(req.user.id, { unpublished: false });
-  if (!isLive(Object.assign({}, p, { unpublished: false }))) return res.redirect('/publish?m=' + encodeURIComponent('Your free trial has ended. Plans open soon.'));
+  if (!isLive(Object.assign({}, p, { unpublished: false }))) return res.redirect('/publish');
   res.redirect('/dashboard?m=' + encodeURIComponent('You are live on Google again.'));
 });
 
@@ -885,18 +881,266 @@ app.get('/photo/:username', async (req, res) => {
 app.get('/qr/:username', async (req, res) => {
   const u = req.params.username.toLowerCase();
   if (!store.profileByUsername(u)) return res.sendStatus(404);
-  const svg = await QRCode.toString(BASE + '/' + u, { type: 'svg', margin: 1, color: { dark: '#000000', light: '#ffffff' } });
+  const svg = await QRCode.toString(BASE + '/' + u + '?s=qr', { type: 'svg', margin: 1, color: { dark: '#000000', light: '#ffffff' } });
   res.type('image/svg+xml').send(svg);
 });
 
+// ---------- Payments (Paystack) ----------
+const PAYSTACK_KEY = () => String(process.env.PAYSTACK_SECRET_KEY || '').trim();
+const payOn = () => !!PAYSTACK_KEY();
+const payLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12 });
+const settling = new Set();
+
+function priceFor(country, period) {
+  const S = store.settings(), ng = country === 'Nigeria';
+  const major = period === 'year' ? (ng ? S.tier3YearNGN : S.tier3YearUSD) : (ng ? S.tier3NGN : S.tier3USD);
+  return { currency: ng ? 'NGN' : 'USD', symbol: ng ? '₦' : '$', major, minor: Math.round(major * 100) };
+}
+
+async function paystack(method, pth, body) {
+  const r = await fetch('https://api.paystack.co' + pth, {
+    method,
+    headers: { Authorization: 'Bearer ' + PAYSTACK_KEY(), 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.status) throw new Error(j.message || 'Paystack error ' + r.status);
+  return j.data;
+}
+
+async function settlePayment(ref) {
+  const rec = store.payment(ref);
+  if (!rec) return { ok: false, msg: 'We could not find that payment.' };
+  if (rec.status === 'success') return { ok: true, rec };
+  if (settling.has(ref)) return { ok: true, rec };
+  settling.add(ref);
+  try {
+    const d = await paystack('GET', '/transaction/verify/' + encodeURIComponent(ref));
+    if (store.payment(ref).status === 'success') return { ok: true, rec };
+    if (d.status !== 'success') {
+      store.setPayment(ref, { status: d.status === 'abandoned' ? 'abandoned' : 'failed' });
+      return { ok: false, msg: d.status === 'abandoned' ? 'The payment was not completed.' : 'The payment did not go through.' };
+    }
+    if (String(d.currency).toUpperCase() !== rec.currency || Number(d.amount) < rec.minor) {
+      store.setPayment(ref, { status: 'mismatch' });
+      return { ok: false, msg: 'The amount did not match. Contact support with reference ' + ref + '.' };
+    }
+    const p = store.profileByUserId(rec.user_id);
+    if (!p) return { ok: false, msg: 'Account not found.' };
+    const start = p.paid_active ? new Date(p.paid_until) : new Date();
+    const end = new Date(start);
+    if (rec.period === 'year') end.setFullYear(end.getFullYear() + 1); else end.setMonth(end.getMonth() + 1);
+    store.setPayment(ref, { status: 'success', paid_at: new Date().toISOString(), channel: d.channel || '' });
+    store.updateProfile(rec.user_id, { paid_until: end.toISOString(), status: 'active', tier: 3 });
+    store.notify(rec.user_id, 'pay' + ref, { title: 'Payment received', body: 'Tier 3 is active until ' + end.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) + '. Reference ' + ref + '.', label: 'View my page', url: '/' + p.username });
+    creditReferral(Object.assign({}, p, { status: 'active', tier: 3 }));
+    return { ok: true, rec };
+  } catch (e) {
+    console.error('paystack', e.message);
+    return { ok: false, msg: 'We could not confirm the payment yet. If you were charged, it will appear shortly.' };
+  } finally { settling.delete(ref); }
+}
+
+app.get('/pay', requireAuth, (req, res) => {
+  const p = pubProfile(req, res);
+  if (!p) return;
+  res.render('pay', { p, month: priceFor(p.country, 'month'), year: priceFor(p.country, 'year'), history: store.paymentsFor(p.user_id).filter(x => x.status === 'success').slice(0, 5), msg: req.query.m || null, err: req.query.e || null });
+});
+
+app.post('/pay/start', requireAuth, payLimit, checkCsrf, async (req, res) => {
+  const p = myProfile(req.user.id);
+  if (!p) return res.redirect('/login');
+  if (p.suspended) return res.redirect('/pay?e=' + encodeURIComponent('An administrator has hidden your page.'));
+  if (!payOn()) return res.redirect('/pay?e=' + encodeURIComponent('Payments are not switched on yet.'));
+  const period = req.body.period === 'year' ? 'year' : 'month';
+  const pr = priceFor(p.country, period);
+  const ref = 'cpg_' + p.user_id + '_' + crypto.randomBytes(6).toString('hex');
+  try {
+    const d = await paystack('POST', '/transaction/initialize', {
+      email: store.userById(p.user_id).email, amount: pr.minor, currency: pr.currency, reference: ref,
+      callback_url: BASE + '/pay/callback', metadata: { user_id: p.user_id, username: p.username, period }
+    });
+    store.addPayment({ ref, user_id: p.user_id, period, currency: pr.currency, minor: pr.minor, status: 'pending' });
+    res.redirect(d.authorization_url);
+  } catch (e) {
+    console.error('paystack init', e.message);
+    res.redirect('/pay?e=' + encodeURIComponent('Could not start the payment. Try again in a moment.'));
+  }
+});
+
+app.get('/pay/callback', requireAuth, async (req, res) => {
+  const ref = String(req.query.reference || req.query.trxref || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 80);
+  const rec = ref && store.payment(ref);
+  if (!rec || rec.user_id !== req.user.id) return res.redirect('/pay?e=' + encodeURIComponent('We could not find that payment.'));
+  const r = await settlePayment(ref);
+  if (!r.ok) return res.redirect('/pay?e=' + encodeURIComponent(r.msg));
+  res.redirect('/dashboard?m=' + encodeURIComponent('Payment received. Tier 3 is active.'));
+});
+
+app.post('/pay/webhook', express.raw({ type: '*/*', limit: '200kb' }), async (req, res) => {
+  const key = PAYSTACK_KEY();
+  if (!key || !Buffer.isBuffer(req.body)) return res.sendStatus(400);
+  const sig = String(req.get('x-paystack-signature') || '');
+  const h = crypto.createHmac('sha512', key).update(req.body).digest('hex');
+  if (sig.length !== h.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(h))) return res.sendStatus(401);
+  res.sendStatus(200);
+  try {
+    const ev = JSON.parse(req.body.toString('utf8'));
+    if (ev.event === 'charge.success' && ev.data && ev.data.reference) await settlePayment(String(ev.data.reference));
+  } catch (e) { console.error('webhook', e.message); }
+});
+
+app.get('/admin/payments', requireAdmin, (req, res) => {
+  const all = store.allPayments();
+  const totals = {};
+  all.filter(x => x.status === 'success').forEach(x => { totals[x.currency] = (totals[x.currency] || 0) + x.minor / 100; });
+  const list = all.slice(0, 100).map(x => { const pr = store.profileByUserId(x.user_id); return Object.assign({}, x, { username: pr ? pr.username : '(deleted)' }); });
+  res.render('admin-payments', { list, totals, on: payOn() });
+});
+
+// ---------- Analytics ----------
+app.get('/analytics', requireAuth, (req, res) => {
+  const p = myProfile(req.user.id);
+  if (!p) return res.redirect('/login');
+  if (!p.onboarded) return res.redirect('/welcome');
+  const days = store.statsFor(p.user_id, 30);
+  const sum = (a, k) => a.reduce((t, x) => t + x[k], 0);
+  const last7 = days.slice(-7);
+  const max = Math.max(1, ...days.map(x => x.v));
+  const best = days.reduce((b, x) => x.v > b.v ? x : b, days[0]);
+  res.render('analytics', {
+    p, days, max, best,
+    t: { v30: sum(days, 'v'), u30: sum(days, 'u'), g30: sum(days, 'g'), q30: sum(days, 'q'), v7: sum(last7, 'v') },
+    live: isLive(p), stories: store.storiesOf(p.user_id).length
+  });
+});
+
+// ---------- Stories ----------
+const MAX_STORIES = 5;
+function storyFields(b) {
+  const title = String(b.title || '').trim().slice(0, 80);
+  const body = String(b.body || '').replace(/\r/g, '').trim().slice(0, 3000);
+  if (title.length < 3) return { title, body, error: 'Add a title of at least 3 characters.' };
+  if (body.length < 50) return { title, body, error: 'Write at least 50 characters.' };
+  if (hasLink(title + ' ' + body)) return { title, body, error: 'Links are not allowed in stories.' };
+  return { title, body };
+}
+
+app.get('/stories', requireAuth, (req, res) => {
+  const p = pubProfile(req, res);
+  if (!p) return;
+  res.render('stories', { p, list: store.storiesOf(p.user_id), can: p.tier === 3, max: MAX_STORIES, live: isLive(p), msg: req.query.m || null });
+});
+
+app.get('/stories/new', requireAuth, (req, res) => {
+  const p = pubProfile(req, res);
+  if (!p) return;
+  if (p.tier !== 3) return res.redirect('/stories');
+  if (store.storiesOf(p.user_id).length >= MAX_STORIES) return res.redirect('/stories?m=' + encodeURIComponent('You can have up to ' + MAX_STORIES + ' stories.'));
+  res.render('story-edit', { p, s: null, v: { title: '', body: '' }, error: null });
+});
+
+app.get('/stories/:id/edit', requireAuth, (req, res) => {
+  const p = pubProfile(req, res);
+  if (!p) return;
+  const s = store.storyById(p.user_id, parseInt(req.params.id, 10));
+  if (!s) return res.redirect('/stories');
+  res.render('story-edit', { p, s, v: s, error: null });
+});
+
+app.post('/stories', requireAuth, checkCsrf, (req, res) => {
+  const p = myProfile(req.user.id);
+  if (!p) return res.redirect('/login');
+  if (p.tier !== 3) return res.redirect('/stories');
+  const id = parseInt(req.body.id, 10) || 0;
+  const existing = id ? store.storyById(p.user_id, id) : null;
+  if (id && !existing) return res.redirect('/stories');
+  if (!existing && store.storiesOf(p.user_id).length >= MAX_STORIES) return res.redirect('/stories?m=' + encodeURIComponent('You can have up to ' + MAX_STORIES + ' stories.'));
+  const f = storyFields(req.body);
+  if (f.error) return res.status(400).render('story-edit', { p, s: existing, v: f, error: f.error });
+  store.saveStory(p.user_id, existing ? id : null, f);
+  res.redirect('/stories?m=' + encodeURIComponent('Story saved.'));
+});
+
+app.post('/stories/:id/delete', requireAuth, checkCsrf, (req, res) => {
+  store.deleteStory(req.user.id, parseInt(req.params.id, 10));
+  res.redirect('/stories?m=' + encodeURIComponent('Story deleted.'));
+});
+
+app.get('/:username/stories/:slug', (req, res, next) => {
+  const u = req.params.username.toLowerCase();
+  if (!USERNAME_RE.test(u)) return next();
+  const p = store.profileByUsername(u);
+  const none = () => res.status(404).render('message', { title: 'Story not found', text: 'This story is not available.', noindex: true });
+  if (!p || p.tier !== 3) return none();
+  const owner = !!(req.user && req.user.id === p.user_id);
+  if (!isLive(p) && !owner) return none();
+  const s = store.storyBySlug(p.user_id, req.params.slug);
+  if (!s) return none();
+  const name = p.show_name && p.full_name ? p.full_name : '@' + p.username;
+  const url = BASE + '/' + p.username + '/stories/' + s.slug;
+  const ld = {
+    '@context': 'https://schema.org', '@type': 'Article', headline: s.title,
+    datePublished: s.created_at, dateModified: s.updated_at,
+    author: { '@type': 'Person', name, url: BASE + '/' + p.username }, mainEntityOfPage: url
+  };
+  res.render('story', {
+    p, s, name, owner, noindex: !isLive(p),
+    title: s.title + ' | ' + name + ' | CP Global',
+    desc: s.body.replace(/\s+/g, ' ').slice(0, 155),
+    canonical: url, ld: JSON.stringify(ld).replace(/</g, '\\u003c')
+  });
+});
+
+// ---------- AI bio helper (Groq) ----------
+const aiLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 12, keyGenerator: (req) => 'u' + req.user.id, message: { error: 'You have used the helper a lot. Try again in an hour.' } });
+app.post('/api/ai/bio', requireAuth, aiLimit, async (req, res) => {
+  if (req.get('x-csrf') !== req.user.c) return res.sendStatus(403);
+  const key = process.env.GROQ_API_KEY;
+  if (!key) return res.status(503).json({ error: 'The writing helper is not switched on yet.' });
+  const p = myProfile(req.user.id);
+  if (!p) return res.sendStatus(401);
+  const field = req.body.field === 'bio_long' ? 'bio_long' : 'bio';
+  if (field === 'bio_long' && p.tier !== 3) return res.status(403).json({ error: 'The long biography is part of Tier 3.' });
+  const cap = field === 'bio_long' ? 1000 : (p.tier === 1 ? 20 : 150);
+  const draft = String(req.body.draft || '').trim().slice(0, 700);
+  if (draft.length < 5) return res.status(400).json({ error: 'Write a few words about yourself first.' });
+  const tone = pick(req.body.tone, ['professional', 'friendly', 'bold']) || 'professional';
+  const system = 'You write public profile bios. Use only the facts in the draft and the role given. Never invent achievements, numbers, employers or places. No links, emails, hashtags, emojis or quotation marks. Plain text, third person is not required. At most ' + cap + ' characters. Reply with the bio only.';
+  try {
+    const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile', temperature: 0.5, max_tokens: field === 'bio_long' ? 450 : 90,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: 'Role: ' + (p.category_label || 'not given') + '\nTone: ' + tone + '\nDraft: ' + draft }]
+      })
+    });
+    const j = await r.json();
+    let t = String(j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content || '').replace(/["“”]/g, '').trim();
+    if (field === 'bio') t = t.replace(/\s+/g, ' ');
+    if (t.length > cap) { t = t.slice(0, cap); const k = t.lastIndexOf(' '); if (k > cap * 0.6) t = t.slice(0, k); t = t.replace(/[\s,;:-]+$/, ''); }
+    if (!t || hasLink(t)) return res.status(502).json({ error: 'Try again. The helper gave an answer we cannot use.' });
+    res.json({ text: t });
+  } catch (e) {
+    console.error('ai', e.message);
+    res.status(502).json({ error: 'The helper is not available right now.' });
+  }
+});
+
 app.get('/sitemap.xml', async (req, res) => {
-  const urls = [BASE + '/', BASE + '/discover', BASE + '/how-it-works', BASE + '/features', BASE + '/plans', BASE + '/faq'].concat(store.allProfiles().filter(isLive).map(x => BASE + '/' + x.username));
+  const liveP = store.allProfiles().filter(isLive);
+  const byId = {};
+  liveP.forEach(x => { byId[x.user_id] = x; });
+  const urls = [BASE + '/', BASE + '/discover', BASE + '/how-it-works', BASE + '/features', BASE + '/plans', BASE + '/faq']
+    .concat(liveP.map(x => BASE + '/' + x.username))
+    .concat(store.allStories().filter(x => byId[x.user_id] && byId[x.user_id].tier === 3).map(x => BASE + '/' + byId[x.user_id].username + '/stories/' + x.slug));
   res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
     urls.map(u => '<url><loc>' + u + '</loc></url>').join('') + '</urlset>');
 });
 
 app.get('/robots.txt', (req, res) => {
-  res.type('text/plain').send('User-agent: *\nDisallow: /dashboard\nDisallow: /api/\nDisallow: /login\nDisallow: /register\nSitemap: ' + BASE + '/sitemap.xml\n');
+  res.type('text/plain').send('User-agent: *\nDisallow: /dashboard\nDisallow: /api/\nDisallow: /pay\nDisallow: /analytics\nDisallow: /login\nDisallow: /register\nSitemap: ' + BASE + '/sitemap.xml\n');
 });
 
 app.get('/:username', async (req, res, next) => {
@@ -907,7 +1151,15 @@ app.get('/:username', async (req, res, next) => {
   const owner = !!(req.user && req.user.id === p.user_id);
   const preview = !isLive(p);
   if (preview && !owner) return res.render('message', { title: 'This page is paused', text: '@' + p.username + ' is not live right now.', noindex: true });
-  if (!req.user || req.user.id !== p.user_id) store.incr(p.user_id, 'views');
+  if (!owner && !/bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|monitor/i.test(req.get('user-agent') || '')) {
+    let host = '';
+    try { host = new URL(req.get('referer') || '').hostname; } catch (e) {}
+    const src = req.query.s === 'qr' ? 'qr' : (/(^|\.)google\./.test(host) ? 'google' : 'other');
+    const key = crypto.createHmac('sha256', SECRET).update(req.ip + '|' + (req.get('user-agent') || '')).digest('hex').slice(0, 16);
+    store.incr(p.user_id, 'views');
+    store.hit(p.user_id, src, key);
+  }
+  const stories = p.tier === 3 ? store.storiesOf(p.user_id) : [];
   const showName = p.show_name && p.full_name;
   const name = showName ? p.full_name : '@' + p.username;
   const photoPublic = p.photo_verified && p.show_photo && p.has_photo;
@@ -924,7 +1176,7 @@ app.get('/:username', async (req, res, next) => {
   if (ach.length) ld.award = ach;
   if (p.tier === 3 && p.show_contact && p.public_email) ld.email = p.public_email;
   res.render('profile', {
-    p, name, country, age, photoPublic, ach, bio, owner, preview, noindex: preview, photoShown: photoPublic || (owner && p.has_photo), verified: p.verify_status === 'verified', vdate: p.verified_at,
+    p, name, country, age, photoPublic, ach, bio, owner, stories, preview, noindex: preview, photoShown: photoPublic || (owner && p.has_photo), verified: p.verify_status === 'verified', vdate: p.verified_at,
     place: country ? [p.city, country].filter(Boolean).join(', ') : '',
     since: p.joined ? new Date(p.joined).getFullYear() : null,
     title: '@' + p.username + (showName ? ' | ' + p.full_name : '') + ' | CP Global',

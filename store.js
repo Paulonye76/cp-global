@@ -20,7 +20,10 @@ db.notifications = db.notifications || [];
 db.tickets = db.tickets || [];
 db.requests = db.requests || [];
 db.sessions = db.sessions || [];
-const DEFAULTS = { announcement: '', trialDays: 3, openTiers: false, signupsOpen: true, tier3USD: 5, tier3NGN: 5000, referralsNeeded: 5, pricePeriod: 'month' };
+db.stories = db.stories || [];
+db.payments = db.payments || [];
+db.stats = db.stats || {};
+const DEFAULTS = { announcement: '', openTiers: false, signupsOpen: true, tier3USD: 5, tier3NGN: 5000, tier3YearUSD: 50, tier3YearNGN: 50000, referralsNeeded: 5 };
 db.settings = Object.assign({}, DEFAULTS, db.settings || {});
 const VDIR = path.join(DIR, 'verify');
 fs.mkdirSync(VDIR, { recursive: true });
@@ -48,7 +51,7 @@ async function load() {
   await pool.query('create table if not exists kv (k text primary key, v text not null)');
   await pool.query('create table if not exists files (name text primary key, data bytea not null)');
   const r = await pool.query("select v from kv where k='db'");
-  if (r.rowCount) { db = JSON.parse(r.rows[0].v); db.notifications = db.notifications || []; db.tickets = db.tickets || []; db.requests = db.requests || []; db.sessions = db.sessions || []; db.settings = Object.assign({}, DEFAULTS, db.settings || {}); }
+  if (r.rowCount) { db = JSON.parse(r.rows[0].v); db.notifications = db.notifications || []; db.tickets = db.tickets || []; db.requests = db.requests || []; db.sessions = db.sessions || []; db.stories = db.stories || []; db.payments = db.payments || []; db.stats = db.stats || {}; db.settings = Object.assign({}, DEFAULTS, db.settings || {}); }
   (await pool.query('select name, data from files')).rows.forEach(x => files.set(x.name, x.data));
 }
 
@@ -85,7 +88,10 @@ function secret() {
 function view(p) {
   if (!p) return null;
   const u = db.users.find(x => x.id === p.user_id);
-  return Object.assign({}, p, { dob: u ? u.dob : null, joined: u ? u.created_at : null, category_label: p.category === 'Other' && p.category_other ? p.category_other : p.category, has_photo: !!p.photo_type });
+  const paid = !!(p.paid_until && Date.parse(p.paid_until) > Date.now());
+  const open = process.env.OPEN_TIERS === '1' || db.settings.openTiers;
+  const tier = p.tier === 3 && !paid && !open ? 1 : (p.tier || 1);
+  return Object.assign({}, p, { tier, tier_chosen: p.tier || 1, paid_active: paid, dob: u ? u.dob : null, joined: u ? u.created_at : null, category_label: p.category === 'Other' && p.category_other ? p.category_other : p.category, has_photo: !!p.photo_type });
 }
 
 function newRef() {
@@ -106,10 +112,10 @@ function createAccount(a) {
   db.profiles.push({
     user_id: id, username: a.username, full_name: a.full_name, country: a.country || null,
     show_name: true, show_country: true, show_age: false, show_photo: true,
-    photo_type: null, photo_verified: false, tier: 1, status: 'draft', onboarded: false, trial_used: false, city: null, category: null, category_other: '', unpublished: false, goal: null, source: null,
+    photo_type: null, photo_verified: false, tier: 1, status: 'draft', onboarded: false, city: null, category: null, category_other: '', unpublished: false, goal: null, source: null,
     ref_code: newRef(), referred_by: a.referredBy || null, referral_counted: false, show_example: false,
     views: 0, shares: 0, verify_status: 'none', verified_at: null, verify_note: '', achievements: '', bio: '', bio_long: '', links: [], public_email: null, contact_address: null, show_contact: false,
-    trial_ends_at: null, paid_until: null
+    paid_until: null
   });
   save();
   notify(id, 'welcome', { title: 'Welcome to CP Global', body: 'Your account is ready. Finish your profile, then make it live on Google.', label: 'Go to dashboard', url: '/dashboard' });
@@ -122,7 +128,64 @@ function notify(userId, key, n) {
   save();
 }
 
+const seen = new Set();
+let seenDay = '';
+const today = () => new Date().toISOString().slice(0, 10);
+function slugify(t) {
+  return String(t || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'story';
+}
+
 module.exports = {
+  hit(userId, src, key) {
+    const d = today();
+    if (seenDay !== d) { seen.clear(); seenDay = d; }
+    let isNew = false;
+    if (key) {
+      const k = userId + ':' + key;
+      if (!seen.has(k)) { if (seen.size < 50000) seen.add(k); isNew = true; }
+    }
+    const all = db.stats[userId] = db.stats[userId] || {};
+    const r = all[d] = all[d] || { v: 0, u: 0, g: 0, q: 0 };
+    r.v++;
+    if (isNew) r.u++;
+    if (src === 'google') r.g++;
+    if (src === 'qr') r.q++;
+    const keys = Object.keys(all).sort();
+    while (keys.length > 120) delete all[keys.shift()];
+    saveSoon();
+  },
+  statsFor(userId, days) {
+    const all = db.stats[userId] || {};
+    const out = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+      const r = all[d] || {};
+      out.push({ d, v: r.v || 0, u: r.u || 0, g: r.g || 0, q: r.q || 0 });
+    }
+    return out;
+  },
+  storiesOf: id => db.stories.filter(s => s.user_id === id).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(s => Object.assign({}, s)),
+  storyById: (id, sid) => { const s = db.stories.find(x => x.user_id === id && x.id === sid); return s ? Object.assign({}, s) : null; },
+  storyBySlug: (id, slug) => { const s = db.stories.find(x => x.user_id === id && x.slug === slug); return s ? Object.assign({}, s) : null; },
+  saveStory(userId, sid, f) {
+    const now = new Date().toISOString();
+    let s = sid ? db.stories.find(x => x.user_id === userId && x.id === sid) : null;
+    if (s) { s.title = f.title; s.body = f.body; s.updated_at = now; }
+    else {
+      const id = ++db.seq;
+      s = { id, user_id: userId, title: f.title, body: f.body, slug: slugify(f.title) + '-' + id, created_at: now, updated_at: now };
+      db.stories.push(s);
+    }
+    save();
+    return Object.assign({}, s);
+  },
+  deleteStory(userId, sid) { db.stories = db.stories.filter(x => !(x.user_id === userId && x.id === sid)); save(); },
+  allStories: () => db.stories.map(s => Object.assign({}, s)),
+  addPayment(r) { db.payments.push(Object.assign({ at: new Date().toISOString() }, r)); save(); },
+  payment: ref => { const r = db.payments.find(x => x.ref === ref); return r ? Object.assign({}, r) : null; },
+  setPayment(ref, f) { const r = db.payments.find(x => x.ref === ref); if (r) { Object.assign(r, f); save(); } },
+  paymentsFor: id => db.payments.filter(x => x.user_id === id).sort((a, b) => b.at.localeCompare(a.at)).map(x => Object.assign({}, x)),
+  allPayments: () => db.payments.slice().sort((a, b) => b.at.localeCompare(a.at)).map(x => Object.assign({}, x)),
   notify,
   profileByRefCode: c => view(db.profiles.find(p => p.ref_code === c)),
   referralsOf: id => db.profiles.filter(p => p.referred_by === id).map(view),
@@ -168,6 +231,8 @@ module.exports = {
     db.notifications = db.notifications.filter(n => n.user_id !== id);
     db.sessions = db.sessions.filter(s => s.user_id !== id);
     db.tickets = db.tickets.filter(t => t.user_id !== id);
+    db.stories = db.stories.filter(x => x.user_id !== id);
+    delete db.stats[id];
     delFile('photos/' + id);
     [1, 2].forEach(n => delFile('verify/' + id + '-' + n + '.jpg'));
     save();
@@ -177,7 +242,7 @@ module.exports = {
     if (u) { u.password_hash = hash; save(); return u.id; }
     let name = 'cpadmin', k = 0;
     while (db.profiles.some(p => p.username === name)) name = 'cpadmin' + (++k);
-    const id = createAccount({ email, hash, username: name, full_name: 'CP Global Admin', country: '', trialDays: 3 });
+    const id = createAccount({ email, hash, username: name, full_name: 'CP Global Admin', country: '' });
     db.profiles.find(x => x.user_id === id).onboarded = true;
     save();
     return id;

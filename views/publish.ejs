@@ -21,7 +21,7 @@
   <% } else { %>
     <div class="hello"><h1>Make your profile <span class="g">live</span></h1><p>Choose a plan. Each plan has its own page.</p></div>
     <div class="tcs">
-      <div class="tcb plc"><span class="tt"><b>Tier 1</b></span><em>Identity</em><strong class="pr">Free for 3 days</strong>
+      <div class="tcb plc"><span class="tt"><b>Tier 1</b></span><em>Identity</em><strong class="pr">Free</strong>
         <ul><li><svg class="i"><use href="#i-check"/></svg>Photo and name</li><li><svg class="i"><use href="#i-check"/></svg>Country and optional age</li><li><svg class="i"><use href="#i-check"/></svg>20-character bio</li><li><svg class="i"><use href="#i-check"/></svg>QR card</li></ul>
         <a class="btn big" href="/publish/1">Choose Tier 1</a></div>
       <div class="tcb plc"><span class="tt"><b>Tier 2</b></span><em>Short intro</em>
@@ -31,7 +31,7 @@
         <% } else { %><a class="btn big" href="/publish/2">Choose Tier 2</a><% } %></div>
       <div class="tcb plc"><span class="rib">Most complete</span><span class="tt"><b>Tier 3</b></span><em>Full profile</em>
         <strong class="pr"><%= open ? 'Free preview' : money(p.country) %></strong>
-        <ul><li><svg class="i"><use href="#i-check"/></svg>Everything in Tier 2</li><li><svg class="i"><use href="#i-check"/></svg>1000-character bio</li><li><svg class="i"><use href="#i-check"/></svg>Achievements and links</li><li><svg class="i"><use href="#i-check"/></svg>Email and contact</li></ul>
+        <ul><li><svg class="i"><use href="#i-check"/></svg>Everything in Tier 2</li><li><svg class="i"><use href="#i-check"/></svg>1000-character bio</li><li><svg class="i"><use href="#i-check"/></svg>Achievements and links</li><li><svg class="i"><use href="#i-check"/></svg>Email and contact</li><li><svg class="i"><use href="#i-check"/></svg>Stories on your page</li></ul>
         <a class="btn big" href="/publish/3">Choose Tier 3</a></div>
     </div>
   <% } %>

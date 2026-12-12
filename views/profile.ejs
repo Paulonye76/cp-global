@@ -20,5 +20,6 @@
 </section>
 <% if (ach.length) { %><section class="ps"><h2>Achievements</h2><ul class="ach"><% ach.forEach(function (a) { %><li><svg class="i"><use href="#i-check"/></svg><%= a %></li><% }) %></ul></section><% } %>
 <% if (p.tier === 3 && p.bio_long) { %><section class="ps"><h2>Professional biography</h2><p class="biol"><%= p.bio_long %></p></section><% } %>
+<% if (locals.stories && stories.length) { %><section class="ps"><h2>Stories</h2><ul class="stl"><% stories.forEach(function (s) { %><li><a href="/<%= p.username %>/stories/<%= s.slug %>"><b><%= s.title %></b><span><%= s.body.replace(/\s+/g, ' ').slice(0, 120) %>...</span></a></li><% }) %></ul></section><% } %>
 <% if (p.tier === 3 && p.show_contact && (p.public_email || p.contact_address)) { %><section class="ps"><h2>Contact</h2><div class="contact"><% if (p.public_email) { %><a href="mailto:<%= p.public_email %>"><%= p.public_email %></a><% } %><% if (p.contact_address) { %><span><%= p.contact_address %></span><% } %></div></section><% } %>
 <%- include('foot') %>
