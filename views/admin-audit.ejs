@@ -1,0 +1,10 @@
+<%- include('head', { title: 'Activity | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
+<section class="dash adm">
+  <div class="hello"><h1>Activity</h1><p>What admins did, newest first.</p></div>
+  <%- include('admin-nav', { tab: 'a' }) %>
+  <div class="card2"><h3>Admin log</h3>
+    <% if (!list.length) { %><p class="hint">Nothing yet.</p><% } else { %>
+    <ul class="pl"><% list.forEach(function (x) { %><li><span><b><%= x.action %></b> <%= x.target %><br><small><%= x.actor %> | <%= new Date(x.at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) %><%= x.details ? ' | ' + x.details : '' %></small></span></li><% }) %></ul><% } %>
+  </div>
+</section>
+<%- include('foot') %>

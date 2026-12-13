@@ -1,4 +1,5 @@
-<%- include('head', { back: '/discover', page: owner ? 'app' : '' }) %>
+<%- include('head', { back: '/discover', page: (owner ? 'app ' : '') + 'pt-' + theme }) %>
+<% if (owner && !preview && !listed) { %><div class="pvb">Link only. Google is not allowed to list this page. <a href="/dashboard/profile">Change this</a></div><% } %>
 <% if (preview) { %><div class="pvb">Preview. Only you can see this page until you make it live. <a href="/publish">Go live</a></div><% } %>
 <section class="pp">
   <% if (owner) { %><a class="editpen" href="/dashboard/profile" aria-label="Edit profile"><svg class="i"><use href="#i-edit"/></svg></a><% } %>
@@ -7,6 +8,8 @@
     <p class="tag"><% if (p.tier >= 2 && p.category_label) { %><%= p.category_label %><% } %><% if (p.tier >= 2 && p.category_label && place) { %> <em>&amp;</em> <% } %><%= place %></p>
     <p class="handle">@<%= p.username %></p>
     <% if (bio) { %><p class="txt"><%= bio %></p><% } %>
+    <% if (interests.length) { %><p class="intr"><b>Interests</b> <%= interests.join(' | ') %></p><% } %>
+    <% if (skills.length) { %><ul class="tags"><% skills.forEach(function (t) { %><li><%= t %></li><% }) %></ul><% } %>
     <% if (p.tier === 3 && p.links && p.links.length) { %><div class="links"><% p.links.forEach(function (l) { %><a class="lk" rel="nofollow ugc noopener" target="_blank" href="<%= l %>"><%= new URL(l).hostname.replace(/^www\./, '') %></a><% }) %></div><% } %>
   </div>
   <div class="pph">
@@ -20,6 +23,8 @@
 </section>
 <% if (ach.length) { %><section class="ps"><h2>Achievements</h2><ul class="ach"><% ach.forEach(function (a) { %><li><svg class="i"><use href="#i-check"/></svg><%= a %></li><% }) %></ul></section><% } %>
 <% if (p.tier === 3 && p.bio_long) { %><section class="ps"><h2>Professional biography</h2><p class="biol"><%= p.bio_long %></p></section><% } %>
+<% if (timeline.length) { %><section class="ps"><h2>Timeline</h2><ol class="tln"><% timeline.forEach(function (t) { %><li><time><%= t.year %></time><div><b><%= t.title %></b><% if (t.place) { %><small><%= t.place %></small><% } %></div></li><% }) %></ol></section><% } %>
 <% if (locals.stories && stories.length) { %><section class="ps"><h2>Stories</h2><ul class="stl"><% stories.forEach(function (s) { %><li><a href="/<%= p.username %>/stories/<%= s.slug %>"><b><%= s.title %></b><span><%= s.body.replace(/\s+/g, ' ').slice(0, 120) %>...</span></a></li><% }) %></ul></section><% } %>
 <% if (p.tier === 3 && p.show_contact && (p.public_email || p.contact_address)) { %><section class="ps"><h2>Contact</h2><div class="contact"><% if (p.public_email) { %><a href="mailto:<%= p.public_email %>"><%= p.public_email %></a><% } %><% if (p.contact_address) { %><span><%= p.contact_address %></span><% } %></div></section><% } %>
+<% if (!owner) { %><p class="rep"><a href="/takedown?target=@<%= p.username %>">Report this page</a></p><% } %>
 <%- include('foot') %>

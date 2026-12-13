@@ -33,6 +33,8 @@
       <% if (aiOn) { %><div class="aibar" data-aibar><select data-ai-tone aria-label="Tone"><option value="professional">Professional</option><option value="friendly">Friendly</option><option value="bold">Bold</option></select><button type="button" class="btn alt small" data-ai="bio_long" data-ai-target="textarea[name=bio_long]">Improve with AI</button><span class="aist" role="status"></span></div><% } %>
       <label>Achievements (one per line, up to 6)<textarea name="achievements" maxlength="700" rows="4"><%= p.achievements || '' %></textarea></label>
       <% for (var k = 0; k < 3; k++) { %><label>Link <%= k + 1 %><input name="link<%= k + 1 %>" type="url" maxlength="200" placeholder="https://" value="<%= (p.links && p.links[k]) || '' %>"></label><% } %>
+      <label>Google title (up to 60 characters)<input name="seo_title" maxlength="60" value="<%= p.seo_title || '' %>" placeholder="Amaka Adeyemi | Photographer in Lagos"></label>
+      <label>Google description (up to 155 characters)<textarea name="seo_desc" maxlength="155" rows="2"><%= p.seo_desc || '' %></textarea></label>
       <label>Public email<input type="email" name="public_email" maxlength="120" value="<%= p.public_email || '' %>"></label>
       <label>Contact address<input name="contact_address" maxlength="200" value="<%= p.contact_address || '' %>"></label>
       <label class="check"><input type="checkbox" name="show_contact" <%= p.show_contact ? 'checked' : '' %>> Show email and address on my page</label>

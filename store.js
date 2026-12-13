@@ -21,6 +21,7 @@ db.tickets = db.tickets || [];
 db.requests = db.requests || [];
 db.sessions = db.sessions || [];
 db.stories = db.stories || [];
+db.audit = db.audit || [];
 db.payments = db.payments || [];
 db.stats = db.stats || {};
 const DEFAULTS = { announcement: '', openTiers: false, signupsOpen: true, tier3USD: 5, tier3NGN: 5000, tier3YearUSD: 50, tier3YearNGN: 50000, referralsNeeded: 5 };
@@ -51,7 +52,7 @@ async function load() {
   await pool.query('create table if not exists kv (k text primary key, v text not null)');
   await pool.query('create table if not exists files (name text primary key, data bytea not null)');
   const r = await pool.query("select v from kv where k='db'");
-  if (r.rowCount) { db = JSON.parse(r.rows[0].v); db.notifications = db.notifications || []; db.tickets = db.tickets || []; db.requests = db.requests || []; db.sessions = db.sessions || []; db.stories = db.stories || []; db.payments = db.payments || []; db.stats = db.stats || {}; db.settings = Object.assign({}, DEFAULTS, db.settings || {}); }
+  if (r.rowCount) { db = JSON.parse(r.rows[0].v); db.notifications = db.notifications || []; db.tickets = db.tickets || []; db.requests = db.requests || []; db.sessions = db.sessions || []; db.stories = db.stories || []; db.audit = db.audit || []; db.payments = db.payments || []; db.stats = db.stats || {}; db.settings = Object.assign({}, DEFAULTS, db.settings || {}); }
   (await pool.query('select name, data from files')).rows.forEach(x => files.set(x.name, x.data));
 }
 
@@ -180,6 +181,12 @@ module.exports = {
     return Object.assign({}, s);
   },
   deleteStory(userId, sid) { db.stories = db.stories.filter(x => !(x.user_id === userId && x.id === sid)); save(); },
+  audit(actor, action, target, details) {
+    db.audit.push({ id: ++db.seq, at: new Date().toISOString(), actor: String(actor || ''), action: String(action || ''), target: String(target || ''), details: String(details || '').slice(0, 200) });
+    if (db.audit.length > 500) db.audit = db.audit.slice(-500);
+    save();
+  },
+  allAudit: () => db.audit.slice().reverse(),
   allStories: () => db.stories.map(s => Object.assign({}, s)),
   addPayment(r) { db.payments.push(Object.assign({ at: new Date().toISOString() }, r)); save(); },
   payment: ref => { const r = db.payments.find(x => x.ref === ref); return r ? Object.assign({}, r) : null; },

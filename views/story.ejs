@@ -2,7 +2,7 @@
 <article class="ps story">
   <% if (noindex) { %><p class="pvb">Preview. Only you can see this story until your profile is live.</p><% } %>
   <h1><%= s.title %></h1>
-  <p class="byl">By <a href="/<%= p.username %>"><%= name %></a> | <%= new Date(s.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) %><% if (owner) { %> | <a href="/stories/<%= s.id %>/edit">Edit</a><% } %></p>
+  <p class="byl">By <a href="/<%= p.username %>"><%= name %></a> | <%= new Date(s.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }) %> | <%= Math.max(1, Math.round(s.body.split(/\s+/).filter(Boolean).length / 200)) %> min read<% if (owner) { %> | <a href="/stories/<%= s.id %>/edit">Edit</a><% } %></p>
   <% s.body.split(/\n{2,}/).forEach(function (para) { %><p class="sbody"><%= para.trim() %></p><% }) %>
   <p class="more"><a href="/<%= p.username %>">More about @<%= p.username %></a></p>
 </article>

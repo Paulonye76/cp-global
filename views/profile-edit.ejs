@@ -1,5 +1,6 @@
 <%- include('head', { title: 'Edit profile | CP Global', noindex: true, page: 'app', back: '/dashboard', strict: true }) %>
 <% var url = base + '/' + p.username; var vs = p.verify_status || 'none';
+   var tl = { default: 'Default', mint: 'Mint', ivory: 'Ivory', slate: 'Slate', sky: 'Sky' }[p.theme || 'default'] || 'Default';
    var dobv = p.dob ? new Date(p.dob).toISOString().slice(0, 10) : '';
    var rows = [
      ['bio', 'Bio', 'textarea', (p.tier || 1) === 1 ? 20 : 150, p.bio || '', '20 characters on Tier 1, 150 on Tier 2 and 3. No links.'],
@@ -7,8 +8,12 @@
      ['country', 'Country', 'geo', 0, p.country || '', ''],
      ['city', 'City', 'geo', 0, p.city || '', ''],
      ['category', 'What you do', 'select', 0, p.category || '', '', p.category_label || ''],
+     ['skills', 'Skills', 'textarea', 200, (p.skills || []).join(', '), 'Separate with commas. Up to 6. Tier 2 and 3. No links.'],
+     ['interests', 'Interests', 'textarea', 200, (p.interests || []).join(', '), 'Separate with commas. Up to 6. Tier 2 and 3. No links.'],
+     ['theme', 'Page color', 'select', 0, tl, 'Tier 2 and 3. Tints the top of your page.', tl, THEME_LABELS],
      ['dob', 'Date of birth', 'date', 0, dobv, 'Never shown. Used for your age.']
-   ]; %>
+   ];
+   if (p.tier === 3) { rows.push(['timeline', 'Timeline', 'textarea', 900, (p.timeline || []).map(function (t) { return [t.year, t.title, t.place].filter(Boolean).join(' | '); }).join('\n'), 'One per line: year | what happened | place (optional). Up to 8 lines. Tier 3. No links.']); rows.push(['seo_title', 'Google title', 'text', 60, p.seo_title || '', 'The title Google can show for your page. Up to 60 characters. Tier 3.']); rows.push(['seo_desc', 'Google description', 'textarea', 155, p.seo_desc || '', 'The text Google can show under your title. Up to 155 characters. Tier 3.']); } %>
 <section class="edit" data-csrf="<%= csrf %>" data-country="<%= p.country || '' %>">
   <h1 class="et">Edit profile</h1>
   <% if (msg) { %><p class="ok"><%= msg %></p><% } %>
@@ -34,18 +39,18 @@
   <p class="sec-l">Basic info</p>
   <div class="rows">
     <% rows.forEach(function (r) { %>
-    <button type="button" class="row" <%= r[2] === 'geo' ? 'data-pickf' : 'data-edit' %>="<%= r[0] %>" data-label="<%= r[1] %>" data-type="<%= r[2] %>" data-max="<%= r[3] %>" data-value="<%= r[4] %>" data-hint="<%= r[5] %>" data-other="<%= r[0] === 'category' ? (p.category_other || '') : '' %>"<% if (r[2] === 'select') { %> data-options='<%= JSON.stringify(CATS) %>'<% } %>><span><%= r[1] %></span><% var dv = r[6] || r[4]; %><b class="<%= dv ? '' : 'mut' %>"><%= dv ? dv.split('\n')[0].slice(0, 28) : 'Add' %></b><svg class="i"><use href="#i-chev"/></svg></button>
+    <button type="button" class="row" <%= r[2] === 'geo' ? 'data-pickf' : 'data-edit' %>="<%= r[0] %>" data-label="<%= r[1] %>" data-type="<%= r[2] %>" data-max="<%= r[3] %>" data-value="<%= r[4] %>" data-hint="<%= r[5] %>" data-other="<%= r[0] === 'category' ? (p.category_other || '') : '' %>"<% if (r[2] === 'select') { %> data-options='<%= JSON.stringify(r[7] || CATS) %>'<% } %>><span><%= r[1] %></span><% var dv = r[6] || r[4]; %><b class="<%= dv ? '' : 'mut' %>"><%= dv ? dv.split('\n')[0].slice(0, 28) : 'Add' %></b><svg class="i"><use href="#i-chev"/></svg></button>
     <% }) %>
   </div>
 
   <p class="sec-l">Visibility on Google</p>
   <div class="rows">
-    <% [['show_name', 'Show my name'], ['show_country', 'Show my country'], ['show_age', 'Show my age'], ['show_photo', 'Show my photo'], ['show_example', 'Feature my page as an example on the homepage']].forEach(function (t) { %>
-    <label class="row sw2"><span><%= t[1] %></span><input type="checkbox" data-toggle="<%= t[0] %>" <%= p[t[0]] ? 'checked' : '' %>><i></i></label>
+    <% [['show_name', 'Show my name'], ['show_country', 'Show my country'], ['show_age', 'Show my age'], ['show_photo', 'Show my photo'], ['show_example', 'Feature my page as an example on the homepage'], ['listed', 'Let Google list my page']].forEach(function (t) { %>
+    <label class="row sw2"><span><%= t[1] %></span><input type="checkbox" data-toggle="<%= t[0] %>" <%= (t[0] === 'listed' ? p.listed !== false : p[t[0]]) ? 'checked' : '' %>><i></i></label>
     <% }) %>
   </div>
 
-  <p class="hint">Homepage examples are shown only when you switch this on.</p>
+  <p class="hint">Homepage examples are shown only when you switch this on. If you switch off Google listing, your page stays live for anyone with the link, but it asks search engines to skip it and leaves it out of Discover and the sitemap.</p>
 
   <p class="sec-l">Verification</p>
   <div class="rows"><a class="row" href="/verify"><span>Face verification</span><b class="<%= vs === 'verified' ? 'okt' : 'mut' %>"><%= vs === 'verified' ? 'Verified' : (vs === 'pending' ? 'Under review' : 'Not verified') %></b><svg class="i"><use href="#i-chev"/></svg></a></div>

@@ -19,6 +19,16 @@
     <div class="baxis"><span><%= lab(days[0].d) %></span><span><%= lab(days[days.length - 1].d) %></span></div>
     <p class="hint">Best day: <b><%= lab(best.d) %></b> with <%= best.v %> view<%= best.v === 1 ? '' : 's' %>.</p><% } %>
   </div>
+  <div class="card2"><h3>Google readiness <span class="chip <%= ready.pct >= 80 ? 'ok' : (ready.pct >= 50 ? 'warn' : '') %>"><%= ready.pct %>%</span></h3>
+    <div class="mini2"><i style="width:<%= ready.pct %>%"></i></div>
+    <ul class="cl rdy"><% ready.rows.forEach(function (r) { %><li class="<%= r[1] ? 'ok1' : '' %>"><svg class="i"><use href="#i-check"/></svg><span><%= r[0] %><% if (!r[1]) { %><small><%= r[2] %> <a href="<%= r[3] %>">Fix</a></small><% } %></span></li><% }) %></ul>
+    <p class="hint">These are the things you control. Google decides whether and when it shows a page.</p>
+  </div>
+  <div class="card2"><h3>How you may look on Google</h3>
+    <div class="snip"><small><%= snip.url %></small><b><%= snip.title %></b><p><%= snip.desc %></p></div>
+    <% if (snip.longTitle || snip.longDesc) { %><p class="hint">Google may cut this off. Keep the title under 60 characters and the description under 155.</p><% } %>
+    <p class="hint">This is a preview. Google writes its own result and can change it. <a href="/dashboard/profile">Edit</a></p>
+  </div>
   <div class="card2"><h3>Good to know</h3>
     <p class="hint">Your own visits and search engine crawlers are not counted. Unique visitors are counted per day. From Google counts visits that arrive from a Google results page when the visitor's browser shares where they came from, so the real number can be higher.</p>
     <% if (p.tier === 3) { %><p class="hint">You have <%= stories %> published stor<%= stories === 1 ? 'y' : 'ies' %>. <a href="/stories">Manage stories</a></p><% } %>

@@ -35,6 +35,29 @@ const ADMIN_EMAIL = String(process.env.ADMIN_EMAIL || '').trim().toLowerCase();
 const pick = (v, list) => list.includes(v) ? v : null;
 const LINK_RE = /(https?:|www\.|\b[a-z0-9-]+\.(com|net|org|io|co|me|ng|app|dev|ly|link|site|xyz|info|biz|tv|gg|ai|store|online|shop)\b|@[a-z0-9._-]+\.[a-z]{2,})/i;
 const hasLink = (t) => LINK_RE.test(String(t || ''));
+const listed = (p) => p.listed !== false;
+const THEMES = { default: 'Default', mint: 'Mint', ivory: 'Ivory', slate: 'Slate', sky: 'Sky' };
+const themeKey = (label) => Object.keys(THEMES).find(k => THEMES[k] === label) || null;
+const cleanTags = (v) => String(v || '').split(/[,\n]/).map(x => x.trim().slice(0, 24)).filter(Boolean).filter((x, i, a) => a.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i).slice(0, 6);
+function snippet(p) {
+  const showName = !!(p.show_name && p.full_name);
+  const bio = p.bio ? String(p.bio).slice(0, (p.tier || 1) === 1 ? 20 : 150) : '';
+  const title = p.tier === 3 && p.seo_title ? p.seo_title : '@' + p.username + (showName ? ' | ' + p.full_name : '') + ' | CP Global';
+  const desc = p.tier === 3 && p.seo_desc ? p.seo_desc : (bio || (showName ? p.full_name : '@' + p.username) + ' on CP Global' + (p.show_country && p.country ? ', ' + p.country : '') + '. Find @' + p.username + ' first.');
+  return { title, desc, url: BASE.replace(/^https?:\/\//, '') + '/' + p.username, longTitle: title.length > 60, longDesc: desc.length > 155 };
+}
+function readiness(p) {
+  const rows = [
+    ['Your page is live', isLive(p), 'Publish it from the Go live page.', '/publish'],
+    ['Google is allowed to list it', listed(p), 'Switch on "Let Google list my page" in your profile.', '/dashboard/profile'],
+    ['Your name is shown', !!(p.show_name && p.full_name), 'Show your name so people can search it.', '/dashboard/profile'],
+    ['A verified photo is shown', !!(p.photo_verified && p.show_photo && p.has_photo), 'Verify your face so your photo can show on Google.', '/verify'],
+    ['A bio is written', !!p.bio, 'Add a short bio. Google shows it under your name.', '/dashboard/profile'],
+    ['Your country is shown', !!(p.show_country && p.country), 'Showing your country helps people find the right you.', '/dashboard/profile'],
+    ['People have visited', (p.views || 0) > 0, 'Share your link and QR code.', '/dashboard/qr']
+  ];
+  return { rows, pct: Math.round(rows.filter(r => r[1]).length / rows.length * 100) };
+}
 function cleanUrl(u) {
   u = String(u || '').trim().slice(0, 200);
   if (!u) return null;
@@ -95,6 +118,7 @@ app.use((req, res, next) => {
   res.locals.moneyYear = (country) => (country === 'Nigeria' ? '₦' + fmt(S.tier3YearNGN) : '$' + S.tier3YearUSD) + ' / year';
   res.locals.moneyBoth = () => '₦' + fmt(S.tier3NGN) + ' in Nigeria, $' + S.tier3USD + ' elsewhere / month';
   res.locals.aiOn = !!process.env.GROQ_API_KEY;
+  res.locals.THEME_LABELS = Object.values(THEMES);
   res.locals.payOn = !!process.env.PAYSTACK_SECRET_KEY;
   res.locals.user = null;
   res.locals.csrf = '';
@@ -150,7 +174,7 @@ function startSession(res, id) {
 
 app.get('/', (req, res) => {
   if (req.user) return res.redirect('/dashboard');
-  const examples = store.allProfiles().filter(p => isLive(p) && p.show_example && p.show_name).slice(0, 6).map(p => ({
+  const examples = store.allProfiles().filter(p => isLive(p) && listed(p) && p.show_example && p.show_name).slice(0, 6).map(p => ({
     username: p.username, name: p.full_name, category: p.tier >= 2 ? p.category_label : null,
     place: p.show_country ? [p.city, p.country].filter(Boolean).join(', ') : '',
     photo: !!(p.photo_verified && p.show_photo && p.has_photo), verified: p.verify_status === 'verified'
@@ -319,7 +343,7 @@ app.get('/discover', (req, res) => {
   const q = String(req.query.q || '').trim().toLowerCase().slice(0, 60);
   const cat = pick(String(req.query.cat || ''), CATS);
   const loc = String(req.query.loc || '').trim().toLowerCase().slice(0, 60);
-  let list = store.allProfiles().filter(isLive).map(p => ({
+  let list = store.allProfiles().filter(p => isLive(p) && listed(p)).map(p => ({
     username: p.username,
     name: p.show_name && p.full_name ? p.full_name : null,
     category: p.tier >= 2 ? p.category_label : null,
@@ -439,7 +463,7 @@ app.post('/contact', formLimit, (req, res) => {
   res.render('contact', { TOPICS, error: null, sent: true, v: {} });
 });
 
-app.get('/takedown', (req, res) => res.render('takedown', { REQ_TYPES, error: null, sent: false, v: {} }));
+app.get('/takedown', (req, res) => res.render('takedown', { REQ_TYPES, error: null, sent: false, v: { target: String(req.query.target || '').slice(0, 150) } }));
 app.post('/takedown', formLimit, (req, res) => {
   const b = req.body;
   const v = { name: String(b.name || '').trim().slice(0, 60), email: String(b.email || '').trim().slice(0, 120), type: pick(b.type, REQ_TYPES) || 'Other', target: String(b.target || '').trim().slice(0, 150), details: String(b.details || '').trim().slice(0, 2000) };
@@ -466,6 +490,20 @@ app.post('/support/:id', requireAuth, checkCsrf, (req, res) => {
   res.redirect('/support/' + t.id);
 });
 
+app.get('/settings/export', requireAuth, (req, res) => {
+  const u = store.userById(req.user.id);
+  const p = store.profileByUserId(req.user.id);
+  if (!u || !p) return res.redirect('/login');
+  const data = {
+    exported_at: new Date().toISOString(),
+    account: { email: u.email, date_of_birth: u.dob || null, joined: u.created_at },
+    profile: p,
+    stories: store.storiesOf(req.user.id),
+    payments: store.paymentsFor(req.user.id).map(x => ({ reference: x.ref, period: x.period, currency: x.currency, amount: x.minor / 100, status: x.status, date: x.at }))
+  };
+  res.set('Content-Disposition', 'attachment; filename="cp-global-my-data.json"');
+  res.type('application/json').send(JSON.stringify(data, null, 2));
+});
 app.get('/settings', requireAuth, (req, res) => res.render('settings'));
 app.get('/settings/security', requireAuth, (req, res) => {
   const u = store.userById(req.user.id);
@@ -513,13 +551,20 @@ app.post('/admin/tickets/:id', requireAdmin, checkCsrf, (req, res) => {
     store.replyTicket(t.id, 'admin', text, 'answered');
     if (t.user_id) store.notify(t.user_id, 'tk' + t.id, { title: 'Support replied', body: 'Your ticket "' + t.subject + '" has a new reply.', label: 'Open ticket', url: '/support/' + t.id });
   }
+  audit(req, req.body.action === 'close' ? 'ticket.close' : 'ticket.reply', '#' + t.id);
   res.redirect('/admin/tickets/' + t.id);
 });
 app.get('/admin/requests', requireAdmin, (req, res) => res.render('admin-requests', { list: store.allRequests() }));
 app.post('/admin/requests/:id', requireAdmin, checkCsrf, (req, res) => {
   store.resolveRequest(parseInt(req.params.id, 10), String(req.body.note || '').trim().slice(0, 300));
+  audit(req, 'takedown.resolve', '#' + parseInt(req.params.id, 10));
   res.redirect('/admin/requests');
 });
+
+function audit(req, action, target, details) {
+  try { store.audit(ADMIN_EMAIL, action, target, details); } catch (e) {}
+}
+app.get('/admin/audit', requireAdmin, (req, res) => res.render('admin-audit', { list: store.allAudit().slice(0, 200) }));
 
 function requireAdmin(req, res, next) {
   if (!req.user) return res.redirect('/login');
@@ -572,6 +617,37 @@ app.post('/dashboard/field', requireAuth, checkCsrf, (req, res) => {
     store.updateProfile(id, { bio: t });
   }
   else if (f === 'links') store.updateProfile(id, { links: v.split('\n').map(cleanUrl).filter(Boolean).slice(0, 3) });
+  else if (f === 'skills') {
+    if (p.tier < 2) return back('Skills are part of Tier 2 and Tier 3.');
+    const t = cleanTags(v);
+    if (hasLink(t.join(' '))) return back('Links are not allowed in skills.');
+    store.updateProfile(id, { skills: t });
+  }
+  else if (f === 'interests') {
+    if (p.tier < 2) return back('Interests are part of Tier 2 and Tier 3.');
+    const t = cleanTags(v);
+    if (hasLink(t.join(' '))) return back('Links are not allowed in interests.');
+    store.updateProfile(id, { interests: t });
+  }
+  else if (f === 'timeline') {
+    if (p.tier !== 3) return back('The timeline is part of Tier 3.');
+    const rows = v.split('\n').map(l => l.split('|').map(x => x.trim())).filter(a => a[0] && a[1]).slice(0, 8)
+      .map(a => ({ year: a[0].slice(0, 10), title: a[1].slice(0, 80), place: (a[2] || '').slice(0, 40) }));
+    if (hasLink(rows.map(r => r.year + ' ' + r.title + ' ' + r.place).join(' '))) return back('Links are not allowed in the timeline.');
+    store.updateProfile(id, { timeline: rows });
+  }
+  else if (f === 'theme') {
+    if (p.tier < 2) return back('Page colors are part of Tier 2 and Tier 3.');
+    const k = themeKey(v);
+    if (!k) return back('Choose a color from the list.');
+    store.updateProfile(id, { theme: k });
+  }
+  else if (f === 'seo_title' || f === 'seo_desc') {
+    if (p.tier !== 3) return back('A custom Google title is part of Tier 3.');
+    const t = v.slice(0, f === 'seo_title' ? 60 : 155);
+    if (hasLink(t)) return back('Links are not allowed here.');
+    store.updateProfile(id, { [f]: t });
+  }
   else if (f === 'dob') {
     const d = v || null;
     if (d) { const a = ageOf(d); if (isNaN(new Date(d)) || a === null || a < 13 || a > 120) return back('Enter a valid date. You must be 13 or older.'); }
@@ -583,7 +659,7 @@ app.post('/dashboard/field', requireAuth, checkCsrf, (req, res) => {
 app.post('/api/toggle', requireAuth, (req, res) => {
   if (req.get('x-csrf') !== req.user.c) return res.sendStatus(403);
   const f = String(req.body.field || '');
-  if (['show_name', 'show_country', 'show_age', 'show_photo', 'show_example'].indexOf(f) < 0) return res.sendStatus(400);
+  if (['show_name', 'show_country', 'show_age', 'show_photo', 'show_example', 'listed'].indexOf(f) < 0) return res.sendStatus(400);
   store.updateProfile(req.user.id, { [f]: req.body.on === '1' });
   res.json({ ok: true });
 });
@@ -684,6 +760,7 @@ app.post('/admin/users/:id', requireAdmin, checkCsrf, (req, res) => {
   else if (a === 'verify') { store.updateProfile(id, { verify_status: 'verified', verified_at: new Date().toISOString(), photo_verified: true }); store.notify(id, 'verify', { title: 'You are verified', body: 'Your profile now carries the CP Global verified badge.', label: 'View my profile', url: '/' + p.username }); }
   else if (a === 'unverify') store.updateProfile(id, { verify_status: 'none', verified_at: null, photo_verified: false });
   else if (a === 'delete') store.deleteUser(id);
+  audit(req, 'user.' + String(a || '').slice(0, 20), '@' + p.username);
   res.redirect(back);
 });
 
@@ -698,6 +775,7 @@ app.post('/admin/settings', requireAdmin, checkCsrf, (req, res) => {
     tier3YearUSD: Math.max(1, parseFloat(b.tier3YearUSD) || 50), tier3YearNGN: Math.max(100, parseInt(b.tier3YearNGN, 10) || 50000),
     referralsNeeded: Math.min(50, Math.max(1, parseInt(b.referralsNeeded, 10) || 5))
   });
+  audit(req, 'settings.save', '', 'USD ' + b.tier3USD + ', NGN ' + b.tier3NGN + ', open tiers ' + (b.openTiers === 'on' ? 'on' : 'off'));
   res.redirect('/admin/settings?m=Saved');
 });
 
@@ -713,6 +791,7 @@ app.post('/admin/broadcast', requireAdmin, checkCsrf, (req, res) => {
   const key = 'bc' + Date.now();
   const all = store.allProfiles();
   all.forEach(p => store.notify(p.user_id, key, { title, body, label, url }));
+  audit(req, 'broadcast.send', '', title);
   res.redirect('/admin/broadcast?m=' + encodeURIComponent('Sent to ' + all.length + ' people.'));
 });
 
@@ -744,6 +823,7 @@ app.post('/admin/verify/:id', requireAdmin, checkCsrf, (req, res) => {
     store.notify(id, 'verify', { title: 'Verification did not pass', body: note + ' Try again with a clear, well-lit photo.', label: 'Try again', url: '/verify' });
   }
   store.clearSelfies(id);
+  audit(req, 'verify.' + (req.body.action === 'approve' ? 'approve' : 'reject'), '@' + p.username);
   res.redirect('/admin/verify');
 });
 
@@ -837,6 +917,9 @@ app.post('/publish/:tier', requireAuth, checkCsrf, (req, res) => {
     f.public_email = String(b.public_email || '').trim().slice(0, 120) || null;
     f.contact_address = String(b.contact_address || '').trim().slice(0, 200) || null;
     f.show_contact = b.show_contact === 'on';
+    f.seo_title = String(b.seo_title || '').trim().slice(0, 60);
+    f.seo_desc = String(b.seo_desc || '').trim().slice(0, 155);
+    if (hasLink(f.seo_title + ' ' + f.seo_desc)) return goBack('Links are not allowed in the Google title or description.', true);
   }
   if (p.suspended) { store.updateProfile(req.user.id, f); return goBack('An administrator has hidden your page.', true); }
   if (tier === 2 && !tier2Open(p)) {
@@ -1011,7 +1094,7 @@ app.get('/analytics', requireAuth, (req, res) => {
   res.render('analytics', {
     p, days, max, best,
     t: { v30: sum(days, 'v'), u30: sum(days, 'u'), g30: sum(days, 'g'), q30: sum(days, 'q'), v7: sum(last7, 'v') },
-    live: isLive(p), stories: store.storiesOf(p.user_id).length
+    live: isLive(p), stories: store.storiesOf(p.user_id).length, ready: readiness(p), snip: snippet(p)
   });
 });
 
@@ -1085,7 +1168,7 @@ app.get('/:username/stories/:slug', (req, res, next) => {
     author: { '@type': 'Person', name, url: BASE + '/' + p.username }, mainEntityOfPage: url
   };
   res.render('story', {
-    p, s, name, owner, noindex: !isLive(p),
+    p, s, name, owner, noindex: !isLive(p) || !listed(p),
     title: s.title + ' | ' + name + ' | CP Global',
     desc: s.body.replace(/\s+/g, ' ').slice(0, 155),
     canonical: url, ld: JSON.stringify(ld).replace(/</g, '\\u003c')
@@ -1129,7 +1212,7 @@ app.post('/api/ai/bio', requireAuth, aiLimit, async (req, res) => {
 });
 
 app.get('/sitemap.xml', async (req, res) => {
-  const liveP = store.allProfiles().filter(isLive);
+  const liveP = store.allProfiles().filter(p => isLive(p) && listed(p));
   const byId = {};
   liveP.forEach(x => { byId[x.user_id] = x; });
   const urls = [BASE + '/', BASE + '/discover', BASE + '/how-it-works', BASE + '/features', BASE + '/plans', BASE + '/faq']
@@ -1175,15 +1258,21 @@ app.get('/:username', async (req, res, next) => {
   if (p.tier === 3 && p.links && p.links.length) ld.sameAs = p.links;
   if (ach.length) ld.award = ach;
   if (p.tier === 3 && p.show_contact && p.public_email) ld.email = p.public_email;
+  const skills = p.tier >= 2 ? (p.skills || []) : [];
+  const interests = p.tier >= 2 ? (p.interests || []) : [];
+  const timeline = p.tier === 3 ? (p.timeline || []) : [];
+  if (skills.length) ld.knowsAbout = skills;
+  const theme = p.tier >= 2 && THEMES[p.theme] ? p.theme : 'default';
+  const pageLd = { '@context': 'https://schema.org', '@type': 'ProfilePage', dateCreated: p.joined || undefined, mainEntity: Object.assign({}, ld, { '@context': undefined }) };
   res.render('profile', {
-    p, name, country, age, photoPublic, ach, bio, owner, stories, preview, noindex: preview, photoShown: photoPublic || (owner && p.has_photo), verified: p.verify_status === 'verified', vdate: p.verified_at,
+    p, name, country, age, photoPublic, ach, bio, owner, stories, preview, skills, interests, timeline, theme, listed: listed(p), noindex: preview || !listed(p), photoShown: photoPublic || (owner && p.has_photo), verified: p.verify_status === 'verified', vdate: p.verified_at,
     place: country ? [p.city, country].filter(Boolean).join(', ') : '',
     since: p.joined ? new Date(p.joined).getFullYear() : null,
-    title: '@' + p.username + (showName ? ' | ' + p.full_name : '') + ' | CP Global',
-    desc: bio ? bio : name + ' on CP Global' + (country ? ', ' + country : '') + '. Find @' + p.username + ' first.',
+    title: p.tier === 3 && p.seo_title ? p.seo_title : '@' + p.username + (showName ? ' | ' + p.full_name : '') + ' | CP Global',
+    desc: p.tier === 3 && p.seo_desc ? p.seo_desc : bio ? bio : name + ' on CP Global' + (country ? ', ' + country : '') + '. Find @' + p.username + ' first.',
     canonical: BASE + '/' + p.username,
     image: photoPublic ? BASE + '/photo/' + p.username : null,
-    ld: JSON.stringify(ld).replace(/</g, '\\u003c')
+    ld: JSON.stringify(pageLd).replace(/</g, '\\u003c')
   });
 });
 

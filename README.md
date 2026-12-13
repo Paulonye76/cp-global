@@ -37,6 +37,21 @@ Node 18 or newer. Without DATABASE_URL, data is stored in ./data (db.json and ph
 
 See .env.example. Admin logs in with ADMIN_EMAIL and ADMIN_PASSWORD; no admin sign-up exists.
 
+## Profile features
+
+- Visibility: a page can be live and listed, or live and link-only (noindex, left out of Discover and the sitemap).
+- Skills (Tier 2 and 3), page colors (Tier 2 and 3), custom Google title and description (Tier 3).
+- Interests (Tier 2 and 3) and a life timeline of up to 8 entries (Tier 3).
+- A Google result preview on the analytics page, and Download my data in security settings.
+- Stories with reading time, analytics, and a Google readiness checklist on the analytics page.
+- Profile pages carry ProfilePage and Person structured data.
+- Every page has a Report this page link that opens the correction form with the page filled in.
+- Admin: an Activity tab logs what admins did (suspend, verify, settings, broadcast, tickets, takedowns).
+
+## Mobile
+
+The layout has been checked at 320, 360, 390, 768 and 1280 px with no sideways scrolling. Inputs are 16px on phones so iPhones do not zoom, and touch targets are at least 40px.
+
 ## Plans
 
 Tier 1 is free and never expires. Tier 2 unlocks with referrals. Tier 3 is paid with Paystack, monthly or yearly, in naira for Nigeria and US dollars elsewhere. Prices are set in the admin settings. Tier 3 does not renew by itself: when the paid period ends the page shows Tier 1 until the user pays again.

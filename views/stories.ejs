@@ -10,7 +10,7 @@
     <% if (list.length < max) { %><a class="btn big" href="/stories/new">Write a story</a><% } else { %><p class="hint">You have reached <%= max %> stories. Delete one to write another.</p><% } %>
     <% if (!list.length) { %><div class="card2"><h3>No stories yet</h3><p class="hint">A good story is a few paragraphs about a project, a lesson or how you got started. No links.</p></div><% } %>
     <% list.forEach(function (s) { %>
-    <div class="card2 stc"><h3><%= s.title %></h3><p class="hint"><%= fd(s.created_at) %> | <%= s.body.length %> characters</p><p class="stx"><%= s.body.replace(/\s+/g, ' ').slice(0, 140) %>...</p>
+    <div class="card2 stc"><h3><%= s.title %></h3><p class="hint"><%= fd(s.created_at) %> | <%= Math.max(1, Math.round(s.body.split(/\s+/).filter(Boolean).length / 200)) %> min read</p><p class="stx"><%= s.body.replace(/\s+/g, ' ').slice(0, 140) %>...</p>
       <div class="sta"><a class="btn small" href="/<%= p.username %>/stories/<%= s.slug %>">View</a> <a class="btn alt small" href="/stories/<%= s.id %>/edit">Edit</a>
         <form class="inl" method="post" action="/stories/<%= s.id %>/delete"><input type="hidden" name="csrf" value="<%= csrf %>"><button class="btn ghost small" type="submit">Delete</button></form></div></div>
     <% }) %>
